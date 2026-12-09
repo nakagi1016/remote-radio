@@ -213,6 +213,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   .rdrow button{min-height:36px;padding:2px 10px}
   .rde{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5em minmax(0,1fr) auto auto auto;gap:6px;align-items:center}
   .rde input,.rde select{min-height:38px;padding:4px 8px;font-size:14px}
+  #rdEditBox textarea{font-family:inherit}
   @media(max-width:760px){.rdrow{grid-template-columns:2em 1fr auto}.rdrow .k,.rdrow .pl{display:none}.rde{grid-template-columns:1fr 1fr}}
   </style>
       <div class="pn" id="rdPn">
@@ -265,7 +266,8 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <h2>トークバック・カンペ（出演者にだけ届く）</h2>
       <div class="row" style="margin-bottom:6px"><span class="mut">送り先</span><select id="cueTo" style="width:auto"><option value="">全員</option></select></div>
       <button id="tb">押している間トークバック <kbd>T</kbd></button>
-      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="text" id="cueTxt" placeholder="カンペ（Enterで送信）"><button id="cueSend">送る</button></div>
+      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="text" id="cueTxt" placeholder="文字を入れて（Enterでカンペ）"><button id="cueSend">カンペ</button><button id="cueNotif" class="pri">即出し</button></div>
+      <p class="mut" style="margin:6px 0 0;font-size:12px">カンペ＝画面に出したまま／即出し＝通知のように出て数秒で消える。下のボタンは即出しで送ります。</p>
       <div class="cues" style="margin-top:8px" id="cueQuick"></div>
       <button id="cueClr" style="margin-top:8px">カンペを消す</button>
     </div>
@@ -407,10 +409,10 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 .tdock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#0d0e11f5;border-top:1px solid var(--ln);padding:8px 12px calc(10px + env(safe-area-inset-bottom));backdrop-filter:blur(6px)}
 .tdock .inner{max-width:536px;margin:0 auto;display:grid;gap:8px}
 .tdock .meter{height:6px}
-.tdock .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8px}
+.tdock .row2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.9fr);gap:8px}
 #cough{min-height:58px;font-size:18px;width:100%;border-radius:14px}
 #cough.on{background:var(--yel);border-color:var(--yel);color:#111}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible;padding:0}
+.seg{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:6px;overflow:visible;padding:0}
 .seg button{min-height:58px;border-radius:14px;font-size:15px;padding:4px 6px;line-height:1.2}
 .seg button.on{background:var(--ink);color:#111;border-color:var(--ink)}
 #tMailN{display:block;font-size:11px;font-weight:700;opacity:.85}
@@ -421,6 +423,19 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 .rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:52px}
 .rbt button.cur{outline:3px solid var(--yel)}
 #talent.mailing #cue{font-size:20px;padding:10px}
+#tNotif{position:fixed;left:10px;right:10px;top:calc(84px + env(safe-area-inset-top));z-index:9;max-width:540px;margin:0 auto;background:#fff;color:#111;border-radius:16px;padding:14px 16px 14px 18px;font-size:26px;font-weight:900;line-height:1.25;border-left:10px solid var(--yel);box-shadow:0 14px 40px #000a;animation:drop .35s cubic-bezier(.2,1.4,.4,1)}
+#tNotif small{display:block;font-size:11px;color:#666;font-weight:700;margin-bottom:2px}
+#tNotif .bar{height:4px;background:var(--yel);border-radius:2px;margin-top:10px;animation:shrink 7s linear forwards;transform-origin:left}
+@keyframes drop{from{transform:translateY(-40px);opacity:0}}@keyframes shrink{to{transform:scaleX(0)}}
+#tCurScript{background:#1c1e23;border:1px solid var(--ln);border-left:5px solid #ff8a65;border-radius:14px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-size:19px;line-height:1.65;max-height:42vh;overflow:auto}
+#tsList{display:grid;gap:10px}
+.tsi{background:#1c1e23;border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
+.tsi h3{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center}
+.tsi h3 .k{font-size:11px;background:var(--ln);border-radius:99px;padding:1px 8px;font-weight:700}
+.tsi .tx{white-space:pre-wrap;word-break:break-word;font-size:18px;line-height:1.65}
+.tsi .tx:empty::before{content:'（台本なし）';color:var(--mut);font-size:14px}
+.tsi.cur{border-color:#ff8a65;box-shadow:0 0 0 2px #ff8a6555;background:#22191a}.tsi.cur h3::after{content:'いまここ';margin-left:auto;font-size:11px;background:#ff8a65;color:#111;border-radius:99px;padding:1px 8px}
+.tsi.done{opacity:.5}
 #talent.mailing #tSegBox{padding:8px 12px}#talent.mailing #tSegT{font-size:16px}#talent.mailing #tSegR{width:40px;height:40px;--w:8px}#talent.mailing #tSegN{display:none}
 </style>
 <section id="talent" class="hide">
@@ -447,7 +462,9 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <div class="tbody">
       <div id="tTb" class="hide">スタジオがトークバック中</div>
       <div id="cue"></div>
+      <div id="tNotif" class="hide" role="alert"></div>
       <div id="tSegBox" class="hide"><span class="lb">今のコーナー</span><b id="tSegT"></b><div class="ring big" id="tSegR"></div><div id="tSegN"></div></div>
+      <div id="tCurScript" class="hide"></div>
       <div id="tLiveMain" style="display:grid;gap:10px">
         <div class="sigs"><button data-s="ok">OK</button><button data-s="wait">待って</button><button data-s="trouble">トラブル</button></div>
         <details class="tmore"><summary>音量・回線・録音</summary>
@@ -460,6 +477,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
           </div>
         </details>
       </div>
+    <div id="tScriptView" class="hide" style="display:grid;gap:10px"><div id="tsList"></div></div>
     <div id="tMailView" class="hide" style="display:grid;gap:10px">
       <div id="tmBrowse" style="display:grid;gap:8px">
         <div class="mtabs" id="tmCorners"></div>
@@ -482,7 +500,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="meter"><i id="tMeter"></i></div>
       <div class="row2">
         <button id="cough">カフ</button>
-        <div class="seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
+        <div class="seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="script">台本</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
       </div>
     </div></div>
   </div>
@@ -638,7 +656,7 @@ function studioMain(){
     });
     p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;setStat('サーバーから切れました（通話は続きます）。再接続中…',false);setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch(e){}},1500)});
     p.on('connection',c=>{
-      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch,dur:cmRun.dur});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast});sendSeg(c.peer)});
+      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch,dur:cmRun.dur});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast});sendScript(c.peer);sendSeg(c.peer)});
       c.on('data',d=>onTalentMsg(c.peer,c.metadata||{},d));
       c.on('close',()=>{if(conns.get(c.peer)===c)conns.delete(c.peer)});
     });
@@ -1191,7 +1209,7 @@ function studioMain(){
     {id:'s6',kind:'end',title:'エンディング',min:5}],cur:-1,segStart:null,actual:{}};
   RD.actual=RD.actual||{};
   let rdEditing=false,songRun=null;
-  const saveRD=()=>store.set('rr-rundown',JSON.stringify(RD));
+  const saveRD=()=>{store.set('rr-rundown',JSON.stringify(RD));if(typeof sendScriptSoon==='function')sendScriptSoon()};
   const trackById=id=>tracks.find(t=>t.id===id);
   function plannedSec(it){
     if(it.kind==='song'&&it.track&&trackById(it.track))return trackById(it.track).buf.duration;
@@ -1214,9 +1232,12 @@ function studioMain(){
   }
   function sendSeg(to){
     const cur=RD.items[RD.cur],nx=RD.items[RD.cur+1];
-    const msg={t:'seg',cur:cur?{title:cur.title,kind:cur.kind,until:RD.segStart+plannedSec(cur)*1000,dur:plannedSec(cur)}:null,next:nx?{title:nx.title}:null,now:Date.now()};
+    const msg={t:'seg',cur:cur?{id:cur.id,title:cur.title,kind:cur.kind,until:RD.segStart+plannedSec(cur)*1000,dur:plannedSec(cur)}:null,next:nx?{title:nx.title}:null,now:Date.now()};
     to?send(to,msg):sendAll(msg);
   }
+  let scriptT=null;
+  function sendScript(to){const msg={t:'script',items:RD.items.map(it=>({id:it.id,title:it.title,kind:it.kind,script:String(it.script||'').slice(0,8000)}))};to?send(to,msg):sendAll(msg)}
+  function sendScriptSoon(){clearTimeout(scriptT);scriptT=setTimeout(()=>sendScript(),800)}
   function goSeg(i){
     if(!ctx){toast('先に「卓を起動する」を押してください',true);return}
     const prev=RD.items[RD.cur];
@@ -1263,7 +1284,8 @@ function studioMain(){
         btn('↑',()=>{if(i>0){[RD.items[i-1],RD.items[i]]=[RD.items[i],RD.items[i-1]];saveRD();renderRD()}}),
         btn('↓',()=>{if(i<RD.items.length-1){[RD.items[i+1],RD.items[i]]=[RD.items[i],RD.items[i+1]];saveRD();renderRD()}}),
         btn('×',()=>{RD.items.splice(i,1);if(RD.cur>=RD.items.length)RD.cur=-1;saveRD();renderRD()}));
-      E.appendChild(r);
+      const ta=document.createElement('textarea');ta.rows=Math.min(10,Math.max(2,String(it.script||'').split('\n').length+1));ta.value=it.script||'';ta.placeholder='このコーナーの台本（出演者のスマホに出ます）';ta.style.cssText='font:14px/1.5 inherit;margin:0 0 10px';ta.oninput=()=>{it.script=ta.value;saveRD()};
+      E.append(r,ta);
     });
     E.appendChild(btn('＋項目を追加',()=>{RD.items.push({id:'s'+Date.now().toString(36),kind:'talk',title:'',min:5});saveRD();renderRD()}));
     E.appendChild(span('分は予定の長さです。「曲」は曲の長さ、「CM」はCM枠の長さが自動で使われます。','mut'));
@@ -1343,7 +1365,9 @@ function studioMain(){
   $('cueTo').onchange=()=>{if(tbIsOn)applyTbTarget()};
 
   /* ----- カンペ ----- */
-  ['あと1分','あと30秒','巻いてください','伸ばしてください','CMいきます','次のコーナーへ','OK！'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>sendCue(t);$('cueQuick').appendChild(b)});
+  ['あと1分','あと30秒','巻いて','伸ばして','CMいきます','次のコーナーへ','メール読んで','OK！','笑い多めで'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>sendNotif(t);$('cueQuick').appendChild(b)});
+  function sendNotif(text){if(!text)return;tbTargets().forEach(ch=>send(ch.id,{t:'notif',text}));toast('即出し：'+text)}
+  $('cueNotif').onclick=()=>{const v=$('cueTxt').value.trim();if(v){sendNotif(v);$('cueTxt').value=''}};
   function sendCue(text){tbTargets().forEach(ch=>send(ch.id,{t:'cue',text}));if(text)toast('カンペ送信：'+text)}
   $('cueSend').onclick=()=>{const v=$('cueTxt').value.trim();if(v){sendCue(v);$('cueTxt').value=''}};
   $('cueTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('cueSend').click()}});
@@ -1536,7 +1560,27 @@ function talentMain(){
     c.on('close',()=>{if(conn===c&&!stopped&&call&&call.open)setTimeout(()=>{if(conn===c&&!stopped)openConn()},1500)});
   }
   const sendMsg=m=>{if(conn&&conn.open)try{conn.send(m)}catch(e){}};
-  let clock=null,tbOnNow=false,tSeg=null;
+  let clock=null,tbOnNow=false,tSeg=null,TS=[],notifT=null;
+  function curSegId(){return tSeg&&tSeg.cur?tSeg.cur.id:null}
+  function paintCurScript(){
+    const it=TS.find(x=>x.id===curSegId()),el=$('tCurScript');
+    const show=!!(it&&it.script&&TM.view==='live');
+    el.classList.toggle('hide',!show);if(show&&el.dataset.id!==it.id+it.script.length){el.textContent=it.script;el.dataset.id=it.id+it.script.length;el.scrollTop=0}
+  }
+  function renderScript(){
+    const L=$('tsList');L.innerHTML='';const cid=curSegId();const ci=TS.findIndex(x=>x.id===cid);
+    if(!TS.length){L.innerHTML='<p class="mut">スタジオがまだ台本を送っていません。</p>';return}
+    const K={talk:'トーク',mail:'メール',song:'曲',cm:'CM',end:'エンディング'};
+    TS.forEach((it,i)=>{const d=document.createElement('div');d.className='tsi'+(i===ci?' cur':ci>=0&&i<ci?' done':'');
+      const h=document.createElement('h3');const k=document.createElement('span');k.className='k';k.textContent=K[it.kind]||'';h.append(k,document.createTextNode(it.title));
+      const tx=document.createElement('div');tx.className='tx';tx.textContent=it.script||'';d.append(h,tx);L.appendChild(d)});
+  }
+  function showNotif(text){
+    const el=$('tNotif');el.innerHTML='<small>スタジオから</small><span></span><div class="bar"></div>';el.querySelector('span').textContent=String(text).slice(0,120);
+    el.classList.remove('hide');el.style.animation='none';void el.offsetWidth;el.style.animation='';
+    try{navigator.vibrate&&navigator.vibrate([180,80,180])}catch(e){}
+    clearTimeout(notifT);notifT=setTimeout(()=>el.classList.add('hide'),7000);
+  }
   // 残りの割合を円で見せる（数字は出さない）
   function setRing(el,remain,total){
     const f=total>0?Math.max(0,Math.min(1,remain/total)):0;
@@ -1558,7 +1602,9 @@ function talentMain(){
     else if(d.t==='clock'){const base=clock&&clock.end===(d.end?+d.end:null)?clock.base:null;clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null,base};talentClock()}
     else if(d.t==='jb'){if(call)setJB(call.peerConnection,Math.max(0,Math.min(400,+d.ms||0)))}
     else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
-    else if(d.t==='seg'){tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg();if(d.cur&&d.cur.kind!=='mail'&&TM.view==='mail'&&!TM.open)setView('live')}
+    else if(d.t==='script'){TS=Array.isArray(d.items)?d.items:[];paintCurScript();if(TM.view==='script')renderScript()}
+    else if(d.t==='notif'){showNotif(d.text||'')}
+    else if(d.t==='seg'){const changed=!tSeg||!tSeg.cur||!d.cur||tSeg.cur.id!==d.cur.id;tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg();paintCurScript();if(TM.view==='script'){renderScript();if(changed){const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})}}if(d.cur&&d.cur.kind!=='mail'&&TM.view==='mail'&&!TM.open)setView('live')}
     else if(d.t==='mailFocus'){if(typeof TM!=='undefined'){TM.corner=String(d.corner||'all');if(TM.filter==='done'||TM.filter==='ng')TM.filter='new';setView('mail');if(!TM.open)renderT()}}
     else if(d.t==='mailCast')onMailCast(String(d.token||''))
     else if(d.t==='kick'){stopped=true;status('終了','スタジオが接続を終えました');cleanup()}
@@ -1654,11 +1700,15 @@ function talentMain(){
   $('trNext').onclick=()=>{const nx=nextAdopt(TM.open);if(nx){if(TM.open)tset(TM.open,{reading:''});openReader(nx)}else{$('trNext').textContent='採用メールはもうありません';setTimeout(()=>$('trNext').textContent='次の採用メール',1500)}};
   const resize=d=>{TM.size=Math.max(16,Math.min(44,TM.size+d));store.set('rr-msize',TM.size);$('trBody').parentElement.style.setProperty('--msz',TM.size+'px')};
   $('trSm').onclick=()=>resize(-3);$('trLg').onclick=()=>resize(3);
+  $('tNotif').onclick=()=>$('tNotif').classList.add('hide');
   function setView(v){const b=document.querySelector(`#tSeg button[data-v="${v}"]`);if(b)b.click()}
   document.querySelectorAll('#tSeg button').forEach(b=>b.onclick=()=>{
     TM.view=b.dataset.v;document.querySelectorAll('#tSeg button').forEach(x=>x.classList.toggle('on',x===b));
-    const m=TM.view==='mail';$('talent').classList.toggle('mailing',m);$('tLiveMain').classList.toggle('hide',m);$('tMailView').classList.toggle('hide',!m);
+    const v=TM.view,m=v==='mail';$('talent').classList.toggle('mailing',v!=='live');
+    $('tLiveMain').classList.toggle('hide',v!=='live');$('tMailView').classList.toggle('hide',!m);$('tScriptView').classList.toggle('hide',v!=='script');
+    paintCurScript();
     if(m&&!TM.open)renderT();
+    if(v==='script'){renderScript();const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center'})}
   });
 
   let coughOn=false;
