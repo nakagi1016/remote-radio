@@ -76,6 +76,123 @@ export class Signal extends DurableObject {
   }
 }
 
+
+// ---------- はがき（リスナー投稿） ----------
+const DEFAULT_CONFIG = {
+  title: "番組名",
+  corners: [{ id: "free", name: "ふつうのおたより", desc: "番組の感想や近況、なんでも", open: true }],
+};
+const clip = (v, n) => String(v == null ? "" : v).slice(0, n);
+async function sha256(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+export class Board extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS posts(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, corner TEXT, rn TEXT, body TEXT, area TEXT DEFAULT '', age TEXT DEFAULT '',
+      created INTEGER, updated INTEGER, status TEXT DEFAULT 'new', ord REAL DEFAULT 0,
+      by TEXT DEFAULT '', reading TEXT DEFAULT '', read_at INTEGER, ip TEXT)`);
+    this.sql.exec(`CREATE INDEX IF NOT EXISTS posts_upd ON posts(updated)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)`);
+    this.hits = new Map();
+  }
+  kvGet(k) { const r = [...this.sql.exec("SELECT v FROM kv WHERE k=?", k)]; return r.length ? r[0].v : null; }
+  kvSet(k, v) { this.sql.exec("INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v); }
+  config() { try { const c = JSON.parse(this.kvGet("config") || "null"); if (c && Array.isArray(c.corners)) return c; } catch (e) {} return DEFAULT_CONFIG; }
+
+  // 合言葉（スタジオ）＝全部できる／出演者用の札＝投稿を見て状態を変えるだけ
+  async role(request) {
+    const key = request.headers.get("x-key") || "";
+    const hash = this.kvGet("adminHash");
+    if (key && hash && (await sha256("rr:" + key)) === hash) return "admin";
+    const cast = this.kvGet("castToken");
+    const ct = request.headers.get("x-cast") || "";
+    if (ct && cast && ct === cast) return "cast";
+    return null;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/^\/api\//, "");
+    const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
+    const ok = (o) => json(o);
+    const err = (m, st) => json({ error: m }, st);
+
+    if (path === "public") {
+      const c = this.config();
+      return ok({ title: c.title, corners: c.corners.filter((x) => x.open).map(({ id, name, desc }) => ({ id, name, desc })) });
+    }
+
+    if (path === "post" && request.method === "POST") {
+      if (body.hp) return ok({ ok: true }); // ロボット対策のおとり欄
+      const c = this.config();
+      const corner = c.corners.find((x) => x.id === body.corner && x.open);
+      const rn = clip(body.rn, 30).trim(), text = clip(body.body, 2000).trim();
+      if (!corner) return err("このコーナーは今受け付けていません", 400);
+      if (!rn || !text) return err("ラジオネームと本文を入れてください", 400);
+      const ip = request.headers.get("CF-Connecting-IP") || "";
+      const now = Date.now(), list = (this.hits.get(ip) || []).filter((t) => now - t < 600000);
+      if (list.length >= 8) return err("送信が多すぎます。少し時間をおいてください", 429);
+      list.push(now); this.hits.set(ip, list);
+      this.sql.exec("INSERT INTO posts(corner,rn,body,area,age,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)", corner.id, rn, text, clip(body.area, 20).trim(), clip(body.age, 10).trim(), now, now, (await sha256(ip)).slice(0, 12));
+      return ok({ ok: true });
+    }
+
+    if (path === "admin/setup" && request.method === "POST") {
+      if (this.kvGet("adminHash")) return err("already", 409);
+      const key = clip(body.key, 100);
+      if (key.length < 4) return err("合言葉は4文字以上にしてください", 400);
+      this.kvSet("adminHash", await sha256("rr:" + key));
+      return ok({ ok: true });
+    }
+
+    const role = await this.role(request);
+    if (!role) return json({ error: "unauthorized", needSetup: !this.kvGet("adminHash") }, 401);
+
+    if (path === "admin/check") return ok({ ok: true, role });
+
+    if (path === "admin/cast" && role === "admin") {
+      let t = this.kvGet("castToken");
+      if (!t || body.renew) { t = crypto.randomUUID().replace(/-/g, ""); this.kvSet("castToken", t); }
+      return ok({ token: t });
+    }
+
+    if (path === "admin/posts") {
+      const since = Number(url.searchParams.get("since") || 0);
+      const now = Date.now();
+      const rows = [...this.sql.exec("SELECT id,corner,rn,body,area,age,created,updated,status,ord,by,reading,read_at FROM posts WHERE updated>? ORDER BY id LIMIT 3000", since)];
+      return ok({ now, posts: rows, config: this.config() });
+    }
+
+    if (path === "admin/config" && request.method === "POST" && role === "admin") {
+      const corners = (Array.isArray(body.corners) ? body.corners : []).slice(0, 30).map((c) => ({
+        id: clip(c.id, 40) || "c" + Math.random().toString(36).slice(2, 8), name: clip(c.name, 40) || "コーナー", desc: clip(c.desc, 200), open: !!c.open,
+      }));
+      this.kvSet("config", JSON.stringify({ title: clip(body.title, 60) || "番組名", corners: corners.length ? corners : DEFAULT_CONFIG.corners }));
+      return ok({ ok: true, config: this.config() });
+    }
+
+    if (path === "admin/update" && request.method === "POST") {
+      const id = Number(body.id); if (!id) return err("id", 400);
+      const sets = [], args = [];
+      if (["new", "pick", "adopt", "done", "ng"].includes(body.status)) { sets.push("status=?"); args.push(body.status); sets.push("by=?"); args.push(clip(body.by, 30)); }
+      if (typeof body.ord === "number") { sets.push("ord=?"); args.push(body.ord); }
+      if (typeof body.reading === "string") { sets.push("reading=?"); args.push(clip(body.reading, 30)); }
+      if (body.status === "done") { sets.push("read_at=?"); args.push(Date.now()); }
+      if (!sets.length) return err("nothing", 400);
+      sets.push("updated=?"); args.push(Date.now());
+      this.sql.exec(`UPDATE posts SET ${sets.join(",")} WHERE id=?`, ...args, id);
+      return ok({ ok: true });
+    }
+
+    return err("not found", 404);
+  }
+}
+
 async function turnCredentials(env) {
   if (!env.TURN_KEY_ID || !env.TURN_KEY_API_TOKEN) return { rr: 1, turn: false, iceServers: STUN_ONLY };
   try {
@@ -115,11 +232,23 @@ export default {
       return stub.fetch(request);
     }
 
+    if (url.pathname.startsWith("/api/")) {
+      const stub = env.BOARD.get(env.BOARD.idFromName("main"));
+      return stub.fetch(request);
+    }
+
     if (url.pathname === "/turn") {
       // 他のサイトからTURNの無料枠を使われないよう、同じサイトからの呼び出しだけ受ける
       const site = request.headers.get("Sec-Fetch-Site");
       if (site && site !== "same-origin") return json({ error: "forbidden" }, 403);
       return json(await turnCredentials(env));
+    }
+
+    // 投稿フォーム専用の短いアドレス（FORM_HOSTS に書いたホスト）では、トップがそのまま投稿フォームになる
+    const formHosts = String(env.FORM_HOSTS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (formHosts.includes(url.hostname.toLowerCase())) {
+      if (url.pathname === "/" ) return env.ASSETS.fetch(new Request(new URL("/post", url), request));
+      if (url.pathname === "/studio") return env.ASSETS.fetch(new Request(new URL("/", url), request));
     }
 
     return env.ASSETS.fetch(request);

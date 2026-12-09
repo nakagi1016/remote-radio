@@ -38,6 +38,19 @@ h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:700}
 .lab output{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
 .warn{background:#3a1d1d;border:1px solid #6b2a2a;border-radius:10px;padding:10px 12px;font-size:13px}
 .hide{display:none!important}
+.mtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.mtabs button{flex:none;min-height:38px;padding:4px 12px;font-weight:700;border-radius:99px}
+.mtabs button.on{background:var(--ink);color:#111;border-color:var(--ink)}
+.mtabs button i{font-style:normal;background:var(--red);color:#fff;border-radius:99px;padding:0 6px;margin-left:5px;font-size:12px}
+.mlist{display:grid;gap:8px}
+.mc{background:var(--pn2);border:1px solid var(--ln);border-left:5px solid var(--ln);border-radius:10px;padding:10px 12px;display:grid;gap:6px}
+.mc.st-pick{border-left-color:var(--yel)}.mc.st-adopt{border-left-color:var(--red)}.mc.st-done{opacity:.6}.mc.st-ng{opacity:.45}
+.mc .hd{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}
+.mc .hd b{font-size:16px}
+.mc .bd{white-space:pre-wrap;word-break:break-word;max-height:6.2em;overflow:hidden;cursor:pointer}
+.mc .bd.open{max-height:none}
+.mc .ac{display:flex;gap:6px;flex-wrap:wrap}.mc .ac button{min-height:38px;padding:4px 12px}
+.mc .rd{color:var(--yel);font-weight:700;font-size:13px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -153,6 +166,45 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   <div id="strips"></div>
   <div class="row"><button id="addLocal">＋スタジオのマイクを卓に足す（こちら側で話す人）</button><select id="micSel" style="width:auto;max-width:320px"><option value="">既定のマイク</option></select></div>
 
+  <style>
+  .mtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px}
+  .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:8px}
+  #mailList,#mailAdopt{max-height:560px;overflow:auto;padding-right:4px}
+  .crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:6px;align-items:center}
+  @media(max-width:900px){.mgrid{grid-template-columns:1fr}.crow{grid-template-columns:1fr 1fr}}
+  </style>
+  <div class="pn" id="mailPn">
+    <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
+    <div id="mailLogin" class="hide" style="display:grid;gap:8px;max-width:460px">
+      <p class="mut" id="mailLoginMsg" style="margin:0"></p>
+      <div class="row" style="flex-wrap:nowrap"><input type="text" id="mailKey" autocomplete="off" placeholder="合言葉"><button id="mailKeyGo" class="pri" style="flex:none">決定</button></div>
+    </div>
+    <div id="mailMain" class="hide">
+      <div class="mtabs" id="mailTabs"></div>
+      <div class="mgrid">
+        <div>
+          <div class="mtabs" id="mailFilters"></div>
+          <input type="text" id="mailQ" placeholder="ラジオネーム・本文で検索" style="margin:6px 0">
+          <div id="mailList" class="mlist"></div>
+        </div>
+        <div>
+          <h2>採用（読む順）<span class="mut" id="mailAdoptN"></span></h2>
+          <div id="mailAdopt" class="mlist"></div>
+        </div>
+      </div>
+      <details style="margin-top:10px" id="mailCfg"><summary>番組名・コーナー・投稿フォームのアドレス</summary>
+        <div style="display:grid;gap:8px;margin-top:8px">
+          <label class="mut">番組名（投稿フォームのいちばん上に出ます）<input type="text" id="mailTitle" maxlength="60"></label>
+          <div class="mut">コーナー（「受付中」のものだけ投稿フォームに出ます）</div>
+          <div id="mailCorners" style="display:grid;gap:6px"></div>
+          <div class="row"><button id="mailCornerAdd">コーナーを追加</button><button id="mailCfgSave" class="pri">保存</button><span class="mut" id="mailCfgMsg"></span></div>
+          <div class="row"><span class="mut">投稿フォーム</span><b id="mailFormUrl" style="word-break:break-all"></b><button id="mailFormCopy">コピー</button></div>
+        </div>
+      </details>
+    </div>
+    <p id="mailNoBe" class="mut hide" style="margin:0">メールは、Cloudflareに置いた版でだけ使えます。</p>
+  </div>
+
   <div class="grid2">
     <div class="pn" id="cmPn">
       <h2>CM</h2>
@@ -264,6 +316,14 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 #tTb{background:var(--yel);color:#111;font-weight:900;text-align:center;border-radius:10px;padding:8px}
 #cue{min-height:90px;border-radius:14px;background:#fff;color:#111;padding:14px;font-size:28px;font-weight:900;line-height:1.25;display:grid;place-items:center;text-align:center;word-break:break-word}
 #cue:empty{display:none}
+.seg button{flex:1}
+#talent.mailing #tally{padding:8px}#talent.mailing #tally b{font-size:22px}#talent.mailing #tally .mut{font-size:11px}
+#talent.mailing #cough{min-height:48px;font-size:15px}#talent.mailing #cue{min-height:0;font-size:18px;padding:8px}
+.rdr{background:#fff;color:#111;border-radius:14px;padding:16px;display:grid;gap:6px}
+.rdr .mut{color:#555}.rdr .rn{font-size:26px;font-weight:900;line-height:1.2}
+.rdr .bd{white-space:pre-wrap;word-break:break-word;line-height:1.6;font-size:var(--msz,24px)}
+.rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:50px}
+.rbt button.cur{outline:3px solid var(--yel)}
 #cough{min-height:80px;font-size:20px;width:100%}
 #cough.on{background:var(--yel);border-color:var(--yel);color:#111}
 .sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -287,21 +347,41 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <div id="tWarn" class="warn hide"></div>
   </div>
   <div id="tLive" class="hide" style="display:grid;gap:12px">
+    <div class="mtabs seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
     <div id="tally"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div>
     <div id="tClock" class="pn hide"><span class="mut" id="tClockL">終了まで</span><b class="num" id="tClockV"></b></div>
     <div id="tTb" class="hide">スタジオがトークバック中</div>
     <div id="cue"></div>
+    <button id="cough">カフ（押すとマイクを切る）</button>
+    <div id="tLiveMain" style="display:grid;gap:12px">
     <div class="sigs"><button data-s="ok">OK</button><button data-s="wait">ちょっと待って</button><button data-s="trouble">トラブル</button></div>
     <div class="pn" style="display:grid;gap:10px">
       <div class="mut">自分のマイク</div>
       <div class="meter" style="height:14px"><i id="tMeter"></i></div>
-      <button id="cough">カフ（押すとマイクを切る）</button>
       <div class="lab"><span>返しの音量</span><input type="range" id="tRet" min="0" max="1" step="0.01" value="1"><output id="tRetO"></output></div>
       <div class="mut" id="tLat"></div>
       <div class="mut" id="tBk"></div>
       <button id="tBkSave" class="hide">このスマホの録音を保存（予備）</button>
     </div>
     <button id="tEnd">接続を終える</button>
+    </div>
+    <div id="tMailView" class="hide" style="display:grid;gap:10px">
+      <div id="tmBrowse" style="display:grid;gap:8px">
+        <div class="mtabs" id="tmCorners"></div>
+        <div class="mtabs" id="tmFilters"></div>
+        <div id="tmList" class="mlist"></div>
+      </div>
+      <div id="tReader" class="hide">
+        <div class="rdr">
+          <div class="mut" id="trCorner"></div>
+          <div class="rn" id="trRn"></div>
+          <div class="mut" id="trMeta"></div>
+          <div class="bd" id="trBody"></div>
+        </div>
+        <div class="rbt"><button data-st="pick">候補</button><button data-st="adopt">採用</button><button data-st="ng">ボツ</button><button data-st="done" class="pri">読んだ</button></div>
+        <div class="rbt"><button id="trBack">一覧に戻る</button><button id="trNext">次の採用メール</button><button id="trSm">文字−</button><button id="trLg">文字＋</button></div>
+      </div>
+    </div>
   </div>
   <audio id="tRetEl" playsinline autoplay></audio>
 </section>
@@ -455,7 +535,7 @@ function studioMain(){
     });
     p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;setStat('サーバーから切れました（通話は続きます）。再接続中…',false);setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch(e){}},1500)});
     p.on('connection',c=>{
-      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch})});
+      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast})});
       c.on('data',d=>onTalentMsg(c.peer,c.metadata||{},d));
       c.on('close',()=>{if(conns.get(c.peer)===c)conns.delete(c.peer)});
     });
@@ -872,6 +952,129 @@ function studioMain(){
   }
   renderCm();
 
+  /* ----- メール（リスナー投稿） ----- */
+  const ST={new:'未読',pick:'候補',adopt:'採用',done:'読んだ',ng:'ボツ'};
+  const M={key:store.get('rr-mkey',''),posts:new Map(),since:0,cfg:null,corner:'all',filter:'new',q:'',cast:'',first:true,timer:null,cfgDirty:false};
+  async function mapi(path,body){
+    const r=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'content-type':'application/json','x-key':M.key},body:body?JSON.stringify(body):undefined});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){const e=new Error(d.error||String(r.status));e.status=r.status;e.data=d;throw e}
+    return d;
+  }
+  async function mailInit(){
+    const b=await backend();
+    if(!b){$('mailNoBe').classList.remove('hide');$('mailCsv').classList.add('hide');return}
+    try{await mapi('admin/check');mailReady()}catch(e){if(e.status===401)mailLogin(!!(e.data&&e.data.needSetup));else $('mailStat').textContent='メールのサーバーにつながりません'}
+  }
+  function mailLogin(setup){
+    $('mailLogin').classList.remove('hide');$('mailMain').classList.add('hide');
+    $('mailLoginMsg').textContent=setup?'最初に、メールを見るための合言葉を決めてください（4文字以上）。出演者のスマホには自動で別の鍵が渡るので、出演者に教える必要はありません。':'メールを見るための合言葉を入れてください。';
+    $('mailKeyGo').onclick=async()=>{
+      const k=$('mailKey').value.trim();if(k.length<4){toast('合言葉は4文字以上にしてください',true);return}
+      try{if(setup)await mapi('admin/setup',{key:k});M.key=k;store.set('rr-mkey',k);await mapi('admin/check');$('mailKey').value='';mailReady()}
+      catch(e){toast(e.status===401?'合言葉が違います':'うまくいきませんでした：'+e.message,true)}
+    };
+  }
+  async function mailReady(){
+    $('mailLogin').classList.add('hide');$('mailMain').classList.remove('hide');
+    try{const c=await mapi('admin/cast',{});M.cast=c.token;conns.forEach((x,id)=>send(id,{t:'mailCast',token:M.cast}))}catch(e){}
+    $('mailFormUrl').textContent=location.origin+'/post';
+    await pollMail();if(!M.timer)M.timer=setInterval(pollMail,4000);
+  }
+  async function pollMail(){
+    try{
+      const d=await mapi('admin/posts?since='+M.since);
+      M.since=Math.max(0,d.now-3000);
+      if(!M.cfgDirty&&JSON.stringify(M.cfg)!==JSON.stringify(d.config)){M.cfg=d.config;renderMailCfg()}
+      let changed=false,fresh=0;
+      d.posts.forEach(p=>{const o=M.posts.get(p.id);if(!o)fresh++;if(o&&o._busy)return;if(!o||o.updated!==p.updated){M.posts.set(p.id,p);changed=true}});
+      if(fresh&&!M.first)toast(`新着メール ${fresh}通`);
+      M.first=false;
+      const n=[...M.posts.values()].filter(p=>p.status==='new').length;
+      $('mailStat').textContent=`全${M.posts.size}通・未読${n}通`;
+      if(changed||!$('mailTabs').children.length)renderMail();
+    }catch(e){if(e.status===401)mailLogin(false);else $('mailStat').textContent='メールを読み込めません（再試行中）'}
+  }
+  const cornerName=id=>{const c=M.cfg&&M.cfg.corners.find(x=>x.id===id);return c?c.name:'（消したコーナー）'};
+  const hm=t=>{const d=new Date(t);return `${pad2(d.getMonth()+1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
+  async function mset(p,patch){
+    Object.assign(p,patch);if(patch.status)p.by='スタジオ';p._busy=(p._busy||0)+1;renderMail();
+    try{await mapi('admin/update',Object.assign({id:p.id,by:'スタジオ'},patch))}catch(e){toast('更新できませんでした',true)}finally{p._busy--}
+  }
+  function mailCard(p,inAdopt,idx,arr){
+    const d=document.createElement('div');d.className='mc st-'+p.status;
+    const hd=document.createElement('div');hd.className='hd';
+    const b=document.createElement('b');b.textContent=(inAdopt?`${idx+1}. `:'')+p.rn;hd.appendChild(b);
+    const meta=[p.area,p.age&&(/^\d+$/.test(p.age)?p.age+'歳':p.age)].filter(Boolean).join('・');
+    hd.appendChild(span(meta,'mut'));hd.appendChild(span(cornerName(p.corner),'tag'));
+    hd.appendChild(span(hm(p.created),'mut num'));
+    if(p.status!=='new')hd.appendChild(span(ST[p.status]+(p.by?`（${p.by}）`:''),'tag'+(p.status==='adopt'?' r':p.status==='pick'?' y':'')));
+    d.appendChild(hd);
+    if(p.reading)d.appendChild(span(`${p.reading}さんが開いています`,'rd'));
+    const bd=document.createElement('div');bd.className='bd';bd.textContent=p.body;bd.onclick=()=>bd.classList.toggle('open');d.appendChild(bd);
+    const ac=document.createElement('div');ac.className='ac';
+    if(inAdopt){
+      ac.append(btn('↑',()=>{if(idx>0){const o=arr[idx-1].ord;mset(arr[idx-1],{ord:p.ord});mset(p,{ord:o})}}),
+        btn('↓',()=>{if(idx<arr.length-1){const o=arr[idx+1].ord;mset(arr[idx+1],{ord:p.ord});mset(p,{ord:o})}}),
+        btn('読んだ',()=>mset(p,{status:'done'})),btn('採用を外す',()=>mset(p,{status:'pick'})));
+    }else{
+      if(p.status!=='pick')ac.appendChild(btn('候補',()=>mset(p,{status:'pick'})));
+      if(p.status!=='adopt')ac.appendChild(btn('採用',()=>mset(p,{status:'adopt',ord:Date.now()})));
+      if(p.status!=='ng')ac.appendChild(btn('ボツ',()=>mset(p,{status:'ng'})));
+      if(p.status!=='new')ac.appendChild(btn('未読に戻す',()=>mset(p,{status:'new'})));
+    }
+    d.appendChild(ac);return d;
+  }
+  function renderMail(){
+    if(!M.cfg)return;
+    const all=[...M.posts.values()];
+    const inC=p=>M.corner==='all'||p.corner===M.corner;
+    const tabs=$('mailTabs');tabs.innerHTML='';
+    [{id:'all',name:'すべて'}].concat(M.cfg.corners).forEach(c=>{
+      const n=all.filter(p=>p.status==='new'&&(c.id==='all'||p.corner===c.id)).length;
+      const b=btn(c.name,()=>{M.corner=c.id;renderMail()},M.corner===c.id?'on':'');if(n){const i=document.createElement('i');i.textContent=n;b.appendChild(i)}tabs.appendChild(b);
+    });
+    const fl=$('mailFilters');fl.innerHTML='';
+    Object.keys(ST).concat('all').forEach(k=>{const n=all.filter(p=>inC(p)&&(k==='all'||p.status===k)).length;fl.appendChild(btn(`${k==='all'?'すべて':ST[k]} ${n}`,()=>{M.filter=k;renderMail()},M.filter===k?'on':''))});
+    const q=M.q.toLowerCase();
+    const list=all.filter(p=>inC(p)&&(M.filter==='all'||p.status===M.filter)&&(!q||(p.rn+'\n'+p.body).toLowerCase().includes(q))).sort((a,b)=>b.created-a.created).slice(0,200);
+    const L=$('mailList');L.innerHTML='';
+    if(!list.length)L.innerHTML=`<p class="mut" style="margin:6px 0">${all.length?'ここに当てはまるメールはありません。':'まだメールは届いていません。投稿フォームのアドレスを告知してください。'}</p>`;
+    list.forEach(p=>L.appendChild(mailCard(p,false)));
+    const ad=all.filter(p=>inC(p)&&p.status==='adopt').sort((a,b)=>a.ord-b.ord);
+    $('mailAdoptN').textContent=ad.length?` ${ad.length}通`:'';
+    const A=$('mailAdopt');A.innerHTML='';
+    if(!ad.length)A.innerHTML='<p class="mut" style="margin:0">「採用」にしたメールが、読む順に並びます。出演者がスマホで採用したものもここに出ます。</p>';
+    ad.forEach((p,i)=>A.appendChild(mailCard(p,true,i,ad)));
+  }
+  $('mailQ').addEventListener('input',()=>{M.q=$('mailQ').value;renderMail()});
+  $('mailCsv').onclick=()=>{
+    const rows=[...M.posts.values()].filter(p=>p.status==='adopt'||p.status==='done').sort((a,b)=>a.created-b.created);
+    if(!rows.length){toast('採用・読んだメールがまだありません',true);return}
+    const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+    const csv='投稿日時,コーナー,ラジオネーム,お住まい,年齢,メッセージ,状態,読んだ日時\n'+rows.map(p=>[hm(p.created),cornerName(p.corner),p.rn,p.area,p.age,p.body,ST[p.status],p.read_at?hm(p.read_at):''].map(q).join(',')).join('\n')+'\n';
+    dl(new Blob(['﻿'+csv],{type:'text/csv'}),`${stamp()}_メール採用リスト.csv`);
+  };
+  function renderMailCfg(){
+    if(!M.cfg)return;$('mailTitle').value=M.cfg.title||'';
+    const box=$('mailCorners');box.innerHTML='';
+    M.cfg.corners.forEach((c,i)=>{
+      const r=document.createElement('div');r.className='crow';
+      const n=document.createElement('input');n.type='text';n.value=c.name;n.placeholder='コーナー名';n.maxLength=40;n.oninput=()=>{c.name=n.value;M.cfgDirty=true};
+      const ds=document.createElement('input');ds.type='text';ds.value=c.desc||'';ds.placeholder='説明（例：あなたの小さな失敗談を募集）';ds.maxLength=200;ds.oninput=()=>{c.desc=ds.value;M.cfgDirty=true};
+      const op=document.createElement('label');op.className='row mut';const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!c.open;cb.onchange=()=>{c.open=cb.checked;M.cfgDirty=true};op.append(cb,'受付中');
+      r.append(n,ds,op,btn('削除',()=>{M.cfg.corners.splice(i,1);M.cfgDirty=true;renderMailCfg()}));box.appendChild(r);
+    });
+  }
+  $('mailTitle').addEventListener('input',()=>{if(M.cfg){M.cfg.title=$('mailTitle').value;M.cfgDirty=true}});
+  $('mailCornerAdd').onclick=()=>{if(!M.cfg)return;M.cfg.corners.push({id:'c'+Math.random().toString(36).slice(2,8),name:'',desc:'',open:true});M.cfgDirty=true;renderMailCfg()};
+  $('mailCfgSave').onclick=async()=>{
+    try{const d=await mapi('admin/config',{title:M.cfg.title,corners:M.cfg.corners.filter(c=>c.name.trim())});M.cfg=d.config;M.cfgDirty=false;renderMailCfg();renderMail();$('mailCfgMsg').textContent='保存しました（投稿フォームにすぐ反映されます）'}
+    catch(e){$('mailCfgMsg').textContent='保存できませんでした'}
+  };
+  $('mailFormCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('mailFormUrl').textContent);toast('投稿フォームのアドレスをコピーしました')}catch(e){toast('コピーできませんでした',true)}};
+  mailInit();
+
   /* ----- SE ----- */
   const seLive=new Set();let seDelMode=false;
   $('addSe').onclick=()=>$('seFile').click();
@@ -1109,6 +1312,7 @@ function talentMain(){
     else if(d.t==='clock'){clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null};talentClock()}
     else if(d.t==='jb'){if(call)setJB(call.peerConnection,Math.max(0,Math.min(400,+d.ms||0)))}
     else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
+    else if(d.t==='mailCast')onMailCast(String(d.token||''))
     else if(d.t==='kick'){stopped=true;status('終了','スタジオが接続を終えました');cleanup()}
   }
   function talentClock(){
@@ -1136,6 +1340,77 @@ function talentMain(){
   function flushBk(){while(bk.queue.length&&conn&&conn.open){const it=bk.queue[0];try{conn.send({t:'bk',cid,ss:it.ss,seq:it.seq,mime:bk.mime,buf:it.buf})}catch(e){break}bk.queue.shift()}}
   document.querySelectorAll('.sigs button').forEach(bt=>bt.onclick=()=>{sendMsg({t:'sig',k:bt.dataset.s});bt.textContent='送りました';setTimeout(()=>bt.textContent={ok:'OK',wait:'ちょっと待って',trouble:'トラブル'}[bt.dataset.s],1500)});
   $('tBkSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(bk.all,{type:bk.mime||'audio/webm'}));a.download=`${stamp()}_${safeName(name)}_スマホ録音.${extOf(bk.mime)}`;document.body.appendChild(a);a.click();a.remove()};
+  /* ----- メール（出演者が選んで読む） ----- */
+  const TST={new:'未読',pick:'候補',adopt:'採用',done:'読んだ',ng:'ボツ'};
+  const TM={cast:'',posts:new Map(),since:0,cfg:null,corner:'all',filter:'new',open:null,timer:null,view:'live',size:+store.get('rr-msize','24')||24};
+  const tspan=(t,c)=>{const e=document.createElement('span');e.textContent=t;if(c)e.className=c;return e};
+  const tbtn=(t,fn,c)=>{const b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.onclick=fn;return b};
+  async function tapi(path,body){
+    const r=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'content-type':'application/json','x-cast':TM.cast},body:body?JSON.stringify(body):undefined});
+    if(!r.ok)throw new Error(r.status);return r.json();
+  }
+  function onMailCast(token){if(!token||token===TM.cast)return;TM.cast=token;tPoll();if(!TM.timer)TM.timer=setInterval(tPoll,4000)}
+  async function tPoll(){
+    try{
+      const d=await tapi('admin/posts?since='+TM.since);TM.since=Math.max(0,d.now-3000);TM.cfg=d.config;
+      let ch=false;d.posts.forEach(p=>{const o=TM.posts.get(p.id);if(o&&o._busy)return;if(!o||o.updated!==p.updated){if(o&&TM.open===o)Object.assign(o,p);else TM.posts.set(p.id,p);ch=true}});
+      const n=[...TM.posts.values()].filter(p=>p.status==='new').length,a=[...TM.posts.values()].filter(p=>p.status==='adopt').length;
+      $('tMailN').textContent=(n||a)?` 未読${n}・採用${a}`:'';
+      if(ch&&TM.view==='mail'&&!TM.open)renderT();
+      if(TM.open)paintReaderState();
+    }catch(e){}
+  }
+  const tCorner=id=>{const c=TM.cfg&&TM.cfg.corners.find(x=>x.id===id);return c?c.name:''};
+  async function tset(p,patch){Object.assign(p,patch);p._busy=(p._busy||0)+1;try{await tapi('admin/update',Object.assign({id:p.id},patch))}catch(e){}finally{p._busy--}}
+  function renderT(){
+    if(!TM.cfg){$('tmList').innerHTML='<p class="mut">スタジオがメールを準備中です…</p>';return}
+    const all=[...TM.posts.values()],inC=p=>TM.corner==='all'||p.corner===TM.corner;
+    const C=$('tmCorners');C.innerHTML='';
+    [{id:'all',name:'すべて'}].concat(TM.cfg.corners).forEach(c=>{const n=all.filter(p=>p.status==='new'&&(c.id==='all'||p.corner===c.id)).length;const b=tbtn(c.name,()=>{TM.corner=c.id;renderT()},TM.corner===c.id?'on':'');if(n){const i=document.createElement('i');i.textContent=n;b.appendChild(i)}C.appendChild(b)});
+    const F=$('tmFilters');F.innerHTML='';
+    ['new','pick','adopt','done','ng'].forEach(k=>{const n=all.filter(p=>inC(p)&&p.status===k).length;F.appendChild(tbtn(`${TST[k]} ${n}`,()=>{TM.filter=k;renderT()},TM.filter===k?'on':''))});
+    let list=all.filter(p=>inC(p)&&p.status===TM.filter);
+    list.sort(TM.filter==='adopt'?(a,b)=>a.ord-b.ord:(a,b)=>b.created-a.created);
+    const L=$('tmList');L.innerHTML='';
+    if(!list.length)L.innerHTML=`<p class="mut">${TM.filter==='adopt'?'まだ採用したメールはありません。未読から開いて「採用」を押すと、ここに読む順で並びます。':'ここに当てはまるメールはありません。'}</p>`;
+    list.slice(0,150).forEach((p,i)=>{
+      const d=document.createElement('div');d.className='mc st-'+p.status;
+      const hd=document.createElement('div');hd.className='hd';
+      hd.append(tspan((TM.filter==='adopt'?`${i+1}. `:'')+p.rn),tspan(tCorner(p.corner),'tag'));
+      if(p.by&&p.status!=='new')hd.appendChild(tspan(`${TST[p.status]}：${p.by}`,'mut'));
+      hd.firstChild.style.fontWeight='900';d.appendChild(hd);
+      if(p.reading&&p.reading!==name)d.appendChild(tspan(`${p.reading}さんが開いています`,'rd'));
+      const bd=document.createElement('div');bd.className='bd';bd.textContent=p.body;d.appendChild(bd);
+      d.onclick=()=>openReader(p);L.appendChild(d);
+    });
+  }
+  function openReader(p){
+    TM.open=p;tset(p,{reading:name});
+    $('tmBrowse').classList.add('hide');$('tReader').classList.remove('hide');
+    $('trCorner').textContent=tCorner(p.corner);$('trRn').textContent='ラジオネーム　'+p.rn;
+    $('trMeta').textContent=[p.area,p.age&&(/^\d+$/.test(p.age)?p.age+'歳':p.age)].filter(Boolean).join('・');
+    $('trBody').textContent=p.body;$('trBody').parentElement.style.setProperty('--msz',TM.size+'px');
+    paintReaderState();window.scrollTo(0,0);
+  }
+  function paintReaderState(){const p=TM.open;if(!p)return;document.querySelectorAll('#tReader [data-st]').forEach(b=>b.classList.toggle('cur',b.dataset.st===p.status))}
+  function closeReader(){if(TM.open)tset(TM.open,{reading:''});TM.open=null;$('tReader').classList.add('hide');$('tmBrowse').classList.remove('hide');renderT()}
+  document.querySelectorAll('#tReader [data-st]').forEach(b=>b.onclick=()=>{
+    const p=TM.open;if(!p)return;const st=b.dataset.st;const patch={status:st,by:name};if(st==='done'||st==='ng')patch.reading='';
+    if(st==='adopt'&&p.status!=='adopt')patch.ord=Date.now();
+    tset(p,patch);paintReaderState();
+    if(st==='done'||st==='ng'){const nx=nextAdopt(p);if(st==='done'&&nx)openReader(nx);else closeReader()}
+  });
+  function nextAdopt(cur){return [...TM.posts.values()].filter(p=>p.status==='adopt'&&p!==cur&&(TM.corner==='all'||p.corner===TM.corner)).sort((a,b)=>a.ord-b.ord)[0]}
+  $('trBack').onclick=closeReader;
+  $('trNext').onclick=()=>{const nx=nextAdopt(TM.open);if(nx){if(TM.open)tset(TM.open,{reading:''});openReader(nx)}else{$('trNext').textContent='採用メールはもうありません';setTimeout(()=>$('trNext').textContent='次の採用メール',1500)}};
+  const resize=d=>{TM.size=Math.max(16,Math.min(44,TM.size+d));store.set('rr-msize',TM.size);$('trBody').parentElement.style.setProperty('--msz',TM.size+'px')};
+  $('trSm').onclick=()=>resize(-3);$('trLg').onclick=()=>resize(3);
+  document.querySelectorAll('#tSeg button').forEach(b=>b.onclick=()=>{
+    TM.view=b.dataset.v;document.querySelectorAll('#tSeg button').forEach(x=>x.classList.toggle('on',x===b));
+    const m=TM.view==='mail';$('talent').classList.toggle('mailing',m);$('tLiveMain').classList.toggle('hide',m);$('tMailView').classList.toggle('hide',!m);
+    if(m&&!TM.open)renderT();
+  });
+
   let coughOn=false;
   $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);$('cough').textContent=coughOn?'カフ中（押すとマイクを戻す）':'カフ（押すとマイクを切る）';sendMsg({t:'cough',on:coughOn})};
   $('tEnd').onclick=()=>{if(!confirm('接続を終えますか？'))return;stopped=true;flushBk();setTimeout(cleanup,1500);status('終了','接続を終えました。ページを再読み込みするとつなぎ直せます')};

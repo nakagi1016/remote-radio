@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>メッセージを送る</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 深夜ラジオに送るメッセージ。気軽で、でもちゃんと届く感じ
+   IDEA: 番組への投稿フォーム。コーナーを選ぶカード、ラジオネーム、本文
+   PICTURE: 上に番組名と電波のしるし、下にフォーム1列
+   COLOUR/TYPE: 夜の紺 #16213a、電波の黄 #ffd23f、紙の白。丸ゴシック
+   LAYOUT: 1列。スマホ前提、PCでも中央に560px */
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#101626);--card:light-dark(#fff,#1a2238);--ink:light-dark(#16213a,#eef1f8);--mut:light-dark(#5c6478,#9aa4bc);--ln:light-dark(#d9d4c7,#2c3654);--acc:#ffd23f;--night:#16213a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Maru Gothic",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--night);color:#fff;padding:calc(28px + env(safe-area-inset-top)) 20px 34px;text-align:center;position:relative;overflow:hidden}
+.hero svg{width:84px;height:84px;display:block;margin:0 auto 8px}
+.hero .wave{animation:pulse 2.4s ease-out infinite;transform-origin:42px 46px}
+.hero .wave:nth-of-type(2){animation-delay:.5s}.hero .wave:nth-of-type(3){animation-delay:1s}
+@keyframes pulse{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:0;transform:scale(1.15)}}
+.hero h1{margin:0;font-size:clamp(26px,7vw,38px);font-weight:900;line-height:1.15;text-wrap:balance}
+.hero p{margin:6px 0 0;color:#c9d1e6;font-size:15px}
+</style>
+<header class="hero">
+  <svg viewBox="0 0 84 84" aria-hidden="true">
+    <circle class="wave" cx="42" cy="46" r="34" fill="none" stroke="#ffd23f" stroke-width="3"/>
+    <circle class="wave" cx="42" cy="46" r="24" fill="none" stroke="#ffd23f" stroke-width="3"/>
+    <circle class="wave" cx="42" cy="46" r="14" fill="none" stroke="#ffd23f" stroke-width="3"/>
+    <rect x="30" y="30" width="24" height="32" rx="5" fill="#ffd23f"/>
+    <rect x="35" y="36" width="14" height="10" rx="2" fill="#16213a"/>
+    <circle cx="42" cy="54" r="3" fill="#16213a"/>
+  </svg>
+  <h1 id="title">番組にメッセージを送る</h1>
+  <p>あなたのメールが、放送で読まれるかも。</p>
+</header>
+
+<style>
+main{max-width:560px;margin:-18px auto 0;padding:0 16px calc(40px + env(safe-area-inset-bottom));position:relative}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:18px;padding:20px;box-shadow:0 10px 30px #0000001a}
+label.f{display:block;font-weight:700;margin:18px 0 6px}label.f:first-child{margin-top:0}
+label.f small{font-weight:500;color:var(--mut);margin-left:6px}
+input,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--ln);border-radius:12px;padding:12px 14px}
+input:focus,textarea:focus{outline:none;border-color:var(--ink)}
+textarea{min-height:200px;resize:vertical}
+.cnt{text-align:right;font-size:13px;color:var(--mut);margin-top:4px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+.corners{display:grid;gap:8px}
+.corner{display:flex;gap:12px;align-items:flex-start;border:1.5px solid var(--ln);border-radius:14px;padding:12px 14px;cursor:pointer;background:var(--bg)}
+.corner input{width:22px;height:22px;flex:none;margin:2px 0 0;accent-color:var(--night)}
+.corner b{display:block}.corner span{display:block;font-size:14px;color:var(--mut)}
+.corner:has(input:checked){border-color:var(--ink);background:light-dark(#fff8d9,#232c48)}
+button{width:100%;margin-top:22px;min-height:56px;border:0;border-radius:14px;background:var(--night);color:#fff;font:inherit;font-size:18px;font-weight:900;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:#d43a2f;font-weight:700;margin-top:10px;min-height:1.6em}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+.done{text-align:center;padding:30px 10px}
+.done .stamp{width:96px;height:96px;border-radius:50%;background:var(--acc);color:var(--night);display:grid;place-items:center;margin:0 auto 14px;font-size:44px;font-weight:900}
+.done h2{margin:0 0 6px;font-size:26px}
+.closed{text-align:center;color:var(--mut);padding:20px}
+@media (prefers-color-scheme:dark){button{background:var(--acc);color:var(--night)}}
+:root[data-theme=dark] button{background:var(--acc);color:var(--night)}
+:root[data-theme=light] button{background:var(--night);color:#fff}
+</style>
+<main>
+  <form class="card" id="form" novalidate>
+    <label class="f">コーナー</label>
+    <div class="corners" id="corners"><p class="closed">読み込み中…</p></div>
+
+    <label class="f" for="rn">ラジオネーム</label>
+    <input id="rn" maxlength="30" autocomplete="nickname" placeholder="例：夜ふかしペンギン">
+
+    <div class="two">
+      <div><label class="f" for="area">お住まい<small>任意</small></label><input id="area" maxlength="20" placeholder="例：大阪府"></div>
+      <div><label class="f" for="age">年齢<small>任意</small></label><input id="age" maxlength="10" inputmode="numeric" placeholder="例：20"></div>
+    </div>
+
+    <label class="f" for="body">メッセージ</label>
+    <textarea id="body" maxlength="2000" placeholder="番組への感想、コーナーへのネタ、近況など"></textarea>
+    <div class="cnt"><span id="cnt">0</span> / 2000</div>
+
+    <div class="hp" aria-hidden="true"><label>空欄のまま<input id="hp" tabindex="-1" autocomplete="off"></label></div>
+    <button type="submit" id="send">送信する</button>
+    <div class="err" id="err" role="alert"></div>
+    <p class="note">ラジオネーム・お住まい・年齢は放送で読まれることがあります。本名や連絡先は書かないでください。</p>
+  </form>
+
+  <div class="card done" id="done" hidden>
+    <div class="stamp">✓</div>
+    <h2>届きました！</h2>
+    <p>ありがとうございます。放送を聞いていてください。</p>
+    <button type="button" id="again">もう1通送る</button>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+['rn','area','age'].forEach(k=>$(k).value=store.get('post-'+k));
+$('body').addEventListener('input',()=>$('cnt').textContent=$('body').value.length);
+const wanted=new URLSearchParams(location.search).get('c')||'';
+
+async function load(){
+  try{
+    const d=await fetch('/api/public',{cache:'no-store'}).then(r=>r.json());
+    if(d.title){$('title').textContent=d.title;document.title=d.title+'｜メッセージを送る'}
+    const box=$('corners');box.innerHTML='';
+    if(!d.corners||!d.corners.length){box.innerHTML='<p class="closed">ただいまメッセージの受付を休止しています。</p>';$('send').disabled=true;return}
+    d.corners.forEach((c,i)=>{
+      const l=document.createElement('label');l.className='corner';
+      const r=document.createElement('input');r.type='radio';r.name='corner';r.value=c.id;
+      if(c.id===wanted||(!wanted&&i===0))r.checked=true;
+      const t=document.createElement('div');const b=document.createElement('b');b.textContent=c.name;t.appendChild(b);
+      if(c.desc){const s=document.createElement('span');s.textContent=c.desc;t.appendChild(s)}
+      l.append(r,t);box.appendChild(l);
+    });
+    if(!box.querySelector('input:checked'))box.querySelector('input').checked=true;
+  }catch(e){$('corners').innerHTML='<p class="closed">読み込めませんでした。電波の良いところで開き直してください。</p>'}
+}
+load();
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();$('err').textContent='';
+  const corner=(document.querySelector('input[name=corner]:checked')||{}).value;
+  const rn=$('rn').value.trim(),body=$('body').value.trim();
+  if(!corner){$('err').textContent='コーナーを選んでください';return}
+  if(!rn){$('err').textContent='ラジオネームを入れてください';$('rn').focus();return}
+  if(!body){$('err').textContent='メッセージを書いてください';$('body').focus();return}
+  $('send').disabled=true;$('send').textContent='送信中…';
+  try{
+    const r=await fetch('/api/post',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({corner,rn,body,area:$('area').value.trim(),age:$('age').value.trim(),hp:$('hp').value})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error||'送信できませんでした');
+    ['rn','area','age'].forEach(k=>store.set('post-'+k,$(k).value.trim()));
+    $('form').hidden=true;$('done').hidden=false;window.scrollTo(0,0);
+  }catch(err){$('err').textContent=err.message||'送信できませんでした。もう一度お試しください'}
+  finally{$('send').disabled=false;$('send').textContent='送信する'}
+});
+$('again').onclick=()=>{$('body').value='';$('cnt').textContent='0';$('done').hidden=true;$('form').hidden=false;load()};
+}
+</script>
+</body>
+</html>
