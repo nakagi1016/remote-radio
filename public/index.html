@@ -1223,6 +1223,7 @@ function talentMain(){
   const srv=P.get('s')||'';
   let cid=store.get('rr-cid','');if(!cid){cid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('rr-cid',cid)}
   $('tName').value=store.get('rr-name','');
+  ['tEar','tNs'].forEach(id=>{const v=store.get('rr-'+id,null);if(v!=null)$(id).checked=v==='1';$(id).addEventListener('change',()=>store.set('rr-'+id,$(id).checked?'1':'0'))});
   const warn=t=>{$('tWarn').textContent=t;$('tWarn').classList.remove('hide')};
   if(!window.isSecureContext||!navigator.mediaDevices)warn('このページはHTTPSで開かないとマイクが使えません。スタジオにURLを確認してください。');
   let peer=null,call=null,conn=null,mic=null,stopped=false,wake=null,actx=null,an=null,retryT=null,name='',prevStat=null;
