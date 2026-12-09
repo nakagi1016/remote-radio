@@ -167,6 +167,26 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   <div class="row"><button id="addLocal">＋スタジオのマイクを卓に足す（こちら側で話す人）</button><select id="micSel" style="width:auto;max-width:320px"><option value="">既定のマイク</option></select></div>
 
   <style>
+  #rdNow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#0b0c0e;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+  #rdNow .t{font-size:22px;font-weight:900}#rdNow b{font-size:30px;line-height:1}#rdNow b.over{color:var(--red)}
+  #rdNow .sub{font-size:13px;color:var(--mut)}#rdNow .push{color:var(--yel);font-weight:700}
+  .rdl{display:grid;gap:4px}
+  .rdrow{display:grid;grid-template-columns:2em 7em minmax(0,1fr) 5.5em 5.5em auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--pn2);font-size:14px}
+  .rdrow.cur{outline:2px solid var(--red);background:#2a1a1c}.rdrow.done{opacity:.55}
+  .rdrow .k{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--ln);text-align:center;white-space:nowrap}
+  .rdrow button{min-height:36px;padding:2px 10px}
+  .rde{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5em minmax(0,1fr) auto auto auto;gap:6px;align-items:center}
+  .rde input,.rde select{min-height:38px;padding:4px 8px;font-size:14px}
+  @media(max-width:760px){.rdrow{grid-template-columns:2em 1fr auto}.rdrow .k,.rdrow .pl{display:none}.rde{grid-template-columns:1fr 1fr}}
+  </style>
+  <div class="pn" id="rdPn">
+    <div class="mtop"><h2 style="margin:0">進行表</h2><div class="row"><button id="rdNext" class="pri">次へ進む <kbd>N</kbd></button><button id="rdEdit">編集</button><button id="rdReset">最初に戻す</button></div></div>
+    <div id="rdNow"></div>
+    <div id="rdList" class="rdl"></div>
+    <div id="rdEditBox" class="hide" style="display:grid;gap:6px;margin-top:8px"></div>
+  </div>
+
+  <style>
   .mtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px}
   .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:8px}
   #mailList,#mailAdopt{max-height:560px;overflow:auto;padding-right:4px}
@@ -316,6 +336,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 #tTb{background:var(--yel);color:#111;font-weight:900;text-align:center;border-radius:10px;padding:8px}
 #cue{min-height:90px;border-radius:14px;background:#fff;color:#111;padding:14px;font-size:28px;font-weight:900;line-height:1.25;display:grid;place-items:center;text-align:center;word-break:break-word}
 #cue:empty{display:none}
+#tSegBox{padding:10px 14px}#tSegT{font-size:18px}#tSegR{font-size:22px}#tSegR.over{color:var(--red)}
 .seg button{flex:1}
 #talent.mailing #tally{padding:8px}#talent.mailing #tally b{font-size:22px}#talent.mailing #tally .mut{font-size:11px}
 #talent.mailing #cough{min-height:48px;font-size:15px}#talent.mailing #cue{min-height:0;font-size:18px;padding:8px}
@@ -350,6 +371,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <div class="mtabs seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
     <div id="tally"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div>
     <div id="tClock" class="pn hide"><span class="mut" id="tClockL">終了まで</span><b class="num" id="tClockV"></b></div>
+    <div id="tSegBox" class="pn hide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b id="tSegT"></b><b class="num" id="tSegR"></b></div><div class="mut" id="tSegN"></div></div>
     <div id="tTb" class="hide">スタジオがトークバック中</div>
     <div id="cue"></div>
     <button id="cough">カフ（押すとマイクを切る）</button>
@@ -535,7 +557,7 @@ function studioMain(){
     });
     p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;setStat('サーバーから切れました（通話は続きます）。再接続中…',false);setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch(e){}},1500)});
     p.on('connection',c=>{
-      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast})});
+      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast});sendSeg(c.peer)});
       c.on('data',d=>onTalentMsg(c.peer,c.metadata||{},d));
       c.on('close',()=>{if(conns.get(c.peer)===c)conns.delete(c.peer)});
     });
@@ -555,7 +577,7 @@ function studioMain(){
   renderInvite();openPeer();
 
   /* ----- 音の回路 ----- */
-  let cmBus,master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
+  let songBus,cmBus,master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
   const buf=new Float32Array(1024);
   const g=(v=1)=>{const n=ctx.createGain();n.gain.value=v;return n};
   function makeIR(sec){
@@ -569,7 +591,7 @@ function studioMain(){
     limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;
     mAn=ctx.createAnalyser();mAn.fftSize=1024;recDest=ctx.createMediaStreamDestination();
     master.connect(limiter);limiter.connect(ctx.destination);limiter.connect(mAn);limiter.connect(recDest);
-    cmBus=g(1);cmBus.connect(master);
+    cmBus=g(1);cmBus.connect(master);songBus=g(1);songBus.connect(master);
     bgmBus=g(0.5);bgmDuck=g(1);bgmBus.connect(bgmDuck);bgmDuck.connect(master);
     seBus=g(0.9);seBus.connect(master);
     echoIn=g(1);echoDelay=ctx.createDelay(1.5);echoFb=g(0.45);echoOut=g(0.6);
@@ -649,7 +671,7 @@ function studioMain(){
       ch.ret=g(1);ch.retOut=g(+$('retVol').value);ch.dest=ctx.createMediaStreamDestination();ch.tbIn=g(1);
       ch.retLim=ctx.createDynamicsCompressor();ch.retLim.threshold.value=-6;ch.retLim.knee.value=0;ch.retLim.ratio.value=20;ch.retLim.attack.value=0.002;ch.retLim.release.value=0.1;
       ch.ret.connect(ch.retOut);ch.retOut.connect(ch.retLim);ch.retLim.connect(ch.dest);
-      bgmDuck.connect(ch.ret);seBus.connect(ch.ret);cmBus.connect(ch.ret);echoOut.connect(ch.ret);revOut.connect(ch.ret);tbBus.connect(ch.tbIn);ch.tbIn.connect(ch.ret);
+      bgmDuck.connect(ch.ret);seBus.connect(ch.ret);cmBus.connect(ch.ret);songBus.connect(ch.ret);echoOut.connect(ch.ret);revOut.connect(ch.ret);tbBus.connect(ch.tbIn);ch.tbIn.connect(ch.ret);
     }
     chans.forEach(x=>{if(x.ret)ch.on.connect(x.ret);if(ch.ret)x.on.connect(ch.ret)});
     chans.set(ch.id,ch);
@@ -705,7 +727,7 @@ function studioMain(){
   function removeChannel(id,quiet){
     const ch=chans.get(id);if(!ch)return;chans.delete(id);
     try{ch.on.disconnect();ch.fader.disconnect();ch.osc.stop();ch.src&&ch.src.disconnect()}catch(e){}
-    if(ch.ret){try{ch.ret.disconnect()}catch(e){}chans.forEach(x=>{try{x.on.disconnect(ch.ret)}catch(e){}});try{tbBus.disconnect(ch.tbIn)}catch(e){}try{cmBus.disconnect(ch.ret)}catch(e){}}
+    if(ch.ret){try{ch.ret.disconnect()}catch(e){}chans.forEach(x=>{try{x.on.disconnect(ch.ret)}catch(e){}});try{tbBus.disconnect(ch.tbIn)}catch(e){}try{cmBus.disconnect(ch.ret)}catch(e){}try{songBus.disconnect(ch.ret)}catch(e){}}
     try{ch.call&&ch.call.close()}catch(e){}
     if(ch.el)ch.el.srcObject=null;
     if(ch.stream)ch.stream.getTracks().forEach(t=>t.stop());
@@ -875,7 +897,7 @@ function studioMain(){
   /* ----- CM ----- */
   let cmQ=[];try{cmQ=JSON.parse(store.get('rr-cmq','[]'))||[]}catch(e){}
   let cmLog=[];try{cmLog=JSON.parse(store.get('rr-cmlog','[]'))||[]}catch(e){}
-  let cmRun=null;
+  let cmRun=null,onCmEnd=null;
   const cmById=id=>cms.find(c=>c.id===id);
   const saveCm=()=>{store.set('rr-cmq',JSON.stringify(cmQ));store.set('rr-cmlog',JSON.stringify(cmLog))};
   $('addCm').onclick=()=>$('cmFile').click();
@@ -934,6 +956,7 @@ function studioMain(){
     if($('cmMute').checked)r.saved.forEach((on,id)=>{const ch=chans.get(id);if(ch&&on){ch.state.on=true;applyState(ch)}});
     chans.forEach(ch=>sendState(ch));sendAll({t:'cm',on:false});
     saveCm();renderStrips();renderCm();toast(stopped?'CMを止めました':'CM明けです');
+    if(onCmEnd){const f=onCmEnd;onCmEnd=null;f(stopped)}
   }
   $('cmGo').onclick=()=>startCm(cmQ.slice(),true);
   $('cmStop').onclick=()=>endCm(true);
@@ -995,7 +1018,7 @@ function studioMain(){
       if(changed||!$('mailTabs').children.length)renderMail();
     }catch(e){if(e.status===401)mailLogin(false);else $('mailStat').textContent='メールを読み込めません（再試行中）'}
   }
-  const cornerName=id=>{const c=M.cfg&&M.cfg.corners.find(x=>x.id===id);return c?c.name:'（消したコーナー）'};
+  const cornerName=id=>{if(!M.cfg)return '';const c=M.cfg.corners.find(x=>x.id===id);return c?c.name:'（消したコーナー）'};
   const hm=t=>{const d=new Date(t);return `${pad2(d.getMonth()+1)}/${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`};
   async function mset(p,patch){
     Object.assign(p,patch);if(patch.status)p.by='スタジオ';p._busy=(p._busy||0)+1;renderMail();
@@ -1074,6 +1097,117 @@ function studioMain(){
   };
   $('mailFormCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('mailFormUrl').textContent);toast('投稿フォームのアドレスをコピーしました')}catch(e){toast('コピーできませんでした',true)}};
   mailInit();
+
+  /* ----- 進行表 ----- */
+  const KIND={talk:'トーク',mail:'メール',song:'曲',cm:'CM',end:'エンディング'};
+  let RD=null;try{RD=JSON.parse(store.get('rr-rundown','null'))}catch(e){}
+  if(!RD||!Array.isArray(RD.items))RD={items:[
+    {id:'s1',kind:'talk',title:'オープニング・フリートーク',min:15},
+    {id:'s2',kind:'mail',title:'ふつおた',min:7,corner:'free'},
+    {id:'s3',kind:'song',title:'音楽',min:4,track:''},
+    {id:'s4',kind:'cm',title:'CM',min:2},
+    {id:'s5',kind:'mail',title:'投稿コーナー',min:15,corner:''},
+    {id:'s6',kind:'end',title:'エンディング',min:5}],cur:-1,segStart:null,actual:{}};
+  RD.actual=RD.actual||{};
+  let rdEditing=false,songRun=null;
+  const saveRD=()=>store.set('rr-rundown',JSON.stringify(RD));
+  const trackById=id=>tracks.find(t=>t.id===id);
+  function plannedSec(it){
+    if(it.kind==='song'&&it.track&&trackById(it.track))return trackById(it.track).buf.duration;
+    if(it.kind==='cm'&&cmQ.length){const s=cmQ.map(cmById).filter(Boolean).reduce((a,c)=>a+c.buf.duration,0);if(s)return s}
+    return (+it.min||0)*60;
+  }
+  function muteAll(){const saved=new Map();chans.forEach(ch=>{saved.set(ch.id,ch.state.on);if(ch.state.on){ch.state.on=false;applyState(ch);sendState(ch)}});renderStrips();return saved}
+  function restore(saved){saved.forEach((on,id)=>{const ch=chans.get(id);if(ch&&on){ch.state.on=true;applyState(ch);sendState(ch)}});renderStrips()}
+  function stopSong(){
+    const r=songRun;if(!r)return;songRun=null;
+    try{r.src.onended=null;const now=ctx.currentTime;r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(0,now+0.8);r.src.stop(now+0.85)}catch(e){}
+    restore(r.saved);
+  }
+  function playSong(t,segId){
+    stopSong();stopBgm();
+    const saved=muteAll(),src=ctx.createBufferSource(),gg=g(1);src.buffer=t.buf;src.connect(gg);gg.connect(songBus);src.start();
+    songRun={src,g:gg,t0:ctx.currentTime,t,saved,segId};
+    src.onended=()=>{if(songRun&&songRun.src===src){songRun=null;restore(saved);toast('曲明けです');const cur=RD.items[RD.cur];if(cur&&cur.id===segId)rdNext()}};
+    toast(`曲スタート：${t.name}（${mmss(t.buf.duration)}）`);
+  }
+  function sendSeg(to){
+    const cur=RD.items[RD.cur],nx=RD.items[RD.cur+1];
+    const msg={t:'seg',cur:cur?{title:cur.title,kind:cur.kind,until:RD.segStart+plannedSec(cur)*1000}:null,next:nx?{title:nx.title}:null,now:Date.now()};
+    to?send(to,msg):sendAll(msg);
+  }
+  function goSeg(i){
+    if(!ctx){toast('先に「卓を起動する」を押してください',true);return}
+    const prev=RD.items[RD.cur];
+    if(prev){
+      if(RD.segStart)RD.actual[prev.id]=(Date.now()-RD.segStart)/1000;
+      if(prev.kind==='song'&&songRun)stopSong();
+      if(prev.kind==='cm'&&cmRun){onCmEnd=null;endCm(true)}
+    }
+    if(i>=RD.items.length||i<0){RD.cur=-1;RD.segStart=null;saveRD();sendSeg();renderRD();toast('進行表の最後まで来ました');return}
+    RD.cur=i;RD.segStart=Date.now();saveRD();
+    if(!progStart){progStart=Date.now();store.set('rr-pstart',progStart);renderProgBtn()}
+    const it=RD.items[i];
+    if(it.kind==='song'){const t=trackById(it.track);if(t)playSong(t,it.id);else toast('この「曲」には流す曲が選ばれていません（編集で選べます）',true)}
+    else if(it.kind==='cm'){if(cmQ.length){startCm(cmQ.slice(),true);const id=it.id;onCmEnd=st=>{const c=RD.items[RD.cur];if(!st&&c&&c.id===id)rdNext()}}else toast('CM枠が空です。CMの欄で枠に入れてください',true)}
+    else if(it.kind==='mail'&&it.corner){M.corner=it.corner;renderMail();sendAll({t:'mailFocus',corner:it.corner,title:it.title})}
+    sendSeg();renderRD();
+  }
+  function rdNext(){goSeg(RD.cur+1)}
+  $('rdNext').onclick=rdNext;
+  $('rdReset').onclick=()=>{if(!confirm('進行表を最初（始まる前）に戻しますか？'))return;if(songRun)stopSong();RD.cur=-1;RD.segStart=null;RD.actual={};saveRD();sendSeg();renderRD()};
+  $('rdEdit').onclick=()=>{rdEditing=!rdEditing;$('rdEdit').textContent=rdEditing?'編集を終える':'編集';$('rdEdit').classList.toggle('on',rdEditing);renderRD()};
+  function renderRD(){
+    const L=$('rdList');L.innerHTML='';
+    RD.items.forEach((it,i)=>{
+      const r=document.createElement('div');r.className='rdrow'+(i===RD.cur?' cur':'')+(RD.cur>=0&&i<RD.cur?' done':'');
+      const extra=it.kind==='song'?(trackById(it.track)||{}).name||'曲が未選択':it.kind==='mail'&&it.corner?cornerName(it.corner):'';
+      const act=RD.actual[it.id];
+      r.append(span(String(i+1),'num mut'),span(KIND[it.kind]||'','k'),span(it.title+(extra?`（${extra}）`:''),''),span('予定 '+mmss(plannedSec(it)),'num mut pl'),span(act!=null&&i!==RD.cur?'実際 '+mmss(act):'','num mut pl'),btn(i===RD.cur?'進行中':'ここから',()=>goSeg(i)));
+      L.appendChild(r);
+    });
+    const E=$('rdEditBox');E.classList.toggle('hide',!rdEditing);
+    if(!rdEditing){E.innerHTML='';return}
+    E.innerHTML='';
+    RD.items.forEach((it,i)=>{
+      const r=document.createElement('div');r.className='rde';
+      const k=document.createElement('select');Object.entries(KIND).forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;k.appendChild(o)});k.value=it.kind;k.onchange=()=>{it.kind=k.value;saveRD();renderRD()};
+      const ti=document.createElement('input');ti.type='text';ti.value=it.title;ti.placeholder='項目名';ti.oninput=()=>{it.title=ti.value;saveRD()};ti.onchange=renderRD;
+      const mi=document.createElement('input');mi.type='number';mi.min='0';mi.step='0.5';mi.value=it.min;mi.title='予定（分）';mi.oninput=()=>{it.min=+mi.value||0;saveRD()};mi.onchange=renderRD;
+      let lk;
+      if(it.kind==='song'){lk=document.createElement('select');lk.innerHTML='<option value="">流す曲を選ぶ（BGMの一覧から）</option>';tracks.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;lk.appendChild(o)});lk.value=it.track||'';lk.onchange=()=>{it.track=lk.value;saveRD();renderRD()}}
+      else if(it.kind==='mail'){lk=document.createElement('select');lk.innerHTML='<option value="">コーナーを選ぶ</option>';((M.cfg&&M.cfg.corners)||[]).forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name;lk.appendChild(o)});lk.value=it.corner||'';lk.onchange=()=>{it.corner=lk.value;saveRD();renderRD()}}
+      else lk=span(it.kind==='cm'?'CMの欄の「次のCM枠」を流します':'','mut');
+      r.append(k,ti,mi,lk,
+        btn('↑',()=>{if(i>0){[RD.items[i-1],RD.items[i]]=[RD.items[i],RD.items[i-1]];saveRD();renderRD()}}),
+        btn('↓',()=>{if(i<RD.items.length-1){[RD.items[i+1],RD.items[i]]=[RD.items[i],RD.items[i+1]];saveRD();renderRD()}}),
+        btn('×',()=>{RD.items.splice(i,1);if(RD.cur>=RD.items.length)RD.cur=-1;saveRD();renderRD()}));
+      E.appendChild(r);
+    });
+    E.appendChild(btn('＋項目を追加',()=>{RD.items.push({id:'s'+Date.now().toString(36),kind:'talk',title:'',min:5});saveRD();renderRD()}));
+    E.appendChild(span('分は予定の長さです。「曲」は曲の長さ、「CM」はCM枠の長さが自動で使われます。','mut'));
+  }
+  function rdUi(){
+    const N=$('rdNow');const cur=RD.items[RD.cur];
+    const end=endEpoch();
+    let restSec=0;RD.items.forEach((it,i)=>{if(i>RD.cur)restSec+=plannedSec(it)});
+    if(!cur){
+      const tot=RD.items.reduce((a,it)=>a+plannedSec(it),0);
+      N.innerHTML='';N.append(Object.assign(document.createElement('div'),{}),Object.assign(document.createElement('b'),{className:'num'}));
+      N.firstChild.append(span(RD.cur===-1&&RD.segStart===null&&Object.keys(RD.actual).length?'進行表は終わりました':'本番前','t'),document.createElement('br'),span(`全${RD.items.length}項目・予定 合計${mmss(tot)}。「次へ進む」で1つ目が始まります`,'sub'));
+      return;
+    }
+    const el=(Date.now()-RD.segStart)/1000,pl=plannedSec(cur),rem=pl-el;
+    const pred=Date.now()+Math.max(0,rem)*1000+restSec*1000;
+    const nx=RD.items[RD.cur+1];
+    N.innerHTML='';const L=document.createElement('div');const B=document.createElement('b');B.className='num'+(rem<0?' over':'');
+    B.textContent=(rem<0?'+':'')+mmss(Math.abs(rem));
+    L.append(span(`今：${cur.title}`,'t'),document.createElement('br'),span(`経過 ${mmss(el)}／予定 ${mmss(pl)}　次：${nx?nx.title:'（最後）'}`,'sub'));
+    if(end){const d=(pred-end)/1000;L.append(document.createElement('br'),span(Math.abs(d)<30?'終了時刻どおりのペースです':d>0?`このままだと ${mmss(d)} 押し（終了時刻を過ぎます）`:`このままだと ${mmss(-d)} 巻き（早く終わります）`,'push'))}
+    else L.append(document.createElement('br'),span('「終了時刻」を入れると、押し・巻きを出します','sub'));
+    N.append(L,B);
+  }
+  renderRD();
 
   /* ----- SE ----- */
   const seLive=new Set();let seDelMode=false;
@@ -1185,6 +1319,7 @@ function studioMain(){
     else if(k==='d')$('duck').click();
     else if(k==='b')stopBgm();
     else if(k==='m')addMarker();
+    else if(k==='n')rdNext();
     else if(k==='t')tbOn();
   });
   document.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='t')tbOff()});
@@ -1205,7 +1340,7 @@ function studioMain(){
         $('bgmRem').textContent='残り '+mmss(rem);$('bgmRem').classList.toggle('hot',!cur.src.loop&&rem<10);$('bgmProg').style.width=(pos/d*100)+'%';}
       else{$('bgmName').textContent='停止中';$('bgmName').classList.add('mut');$('bgmRem').textContent='';$('bgmProg').style.width='0'}
       if(recSess)$('recT').textContent='● '+mmss((Date.now()-recSess.start)/1000);
-      cmUi();
+      cmUi();rdUi();
     }
     requestAnimationFrame(loop);
   }
@@ -1303,7 +1438,13 @@ function talentMain(){
     c.on('close',()=>{if(conn===c&&!stopped&&call&&call.open)setTimeout(()=>{if(conn===c&&!stopped)openConn()},1500)});
   }
   const sendMsg=m=>{if(conn&&conn.open)try{conn.send(m)}catch(e){}};
-  let clock=null,tbOnNow=false;
+  let clock=null,tbOnNow=false,tSeg=null;
+  function paintSeg(){
+    const c=tSeg&&tSeg.cur;$('tSegBox').classList.toggle('hide',!c);if(!c)return;
+    const r=(c.until-(Date.now()+(tSeg.off||0)))/1000;
+    $('tSegT').textContent='今：'+c.title;$('tSegR').textContent=(r<0?'+':'残り ')+mmss(Math.abs(r));$('tSegR').classList.toggle('over',r<0);
+    $('tSegN').textContent='次：'+(tSeg.next?tSeg.next.title:'（最後）');
+  }
   function onMsg(d){
     if(!d||typeof d!=='object')return;
     if(d.t==='cm'){cmSt=d.on?{end:+d.end||Date.now()}:null;cmPaint()}
@@ -1313,6 +1454,8 @@ function talentMain(){
     else if(d.t==='clock'){clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null};talentClock()}
     else if(d.t==='jb'){if(call)setJB(call.peerConnection,Math.max(0,Math.min(400,+d.ms||0)))}
     else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
+    else if(d.t==='seg'){tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg()}
+    else if(d.t==='mailFocus'){if(typeof TM!=='undefined'){TM.corner=String(d.corner||'all');if(TM.filter==='done'||TM.filter==='ng')TM.filter='new';if(TM.view==='mail'&&!TM.open)renderT()}}
     else if(d.t==='mailCast')onMailCast(String(d.token||''))
     else if(d.t==='kick'){stopped=true;status('終了','スタジオが接続を終えました');cleanup()}
   }
@@ -1323,7 +1466,7 @@ function talentMain(){
     else{$('tClockL').textContent='本番経過';$('tClockV').textContent=mmss((now-clock.start)/1000);$('tClockV').classList.remove('hot')}
   }
   async function talentTick(){
-    talentClock();if(cmSt)cmPaint();
+    talentClock();if(cmSt)cmPaint();if(tSeg)paintSeg();
     if(call){const l=await netStats(call.peerConnection,prevStat).catch(()=>null);if(l){prevStat=l;$('tLat').textContent='返しの遅延 '+latText(l);$('tLat').classList.toggle('bad',latBad(l))}}
     if(bk.rec)$('tBk').textContent=`高音質バックアップ録音中（送信待ち ${bk.queue.length}）`;
   }
