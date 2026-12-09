@@ -372,13 +372,20 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 #tSetup{margin:calc(14px + env(safe-area-inset-top)) 14px 0}
 /* 上：放送の状態（常に表示） */
 .tbar{position:sticky;top:0;z-index:4;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#121316f0;backdrop-filter:blur(6px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
-#tally{border-radius:14px;padding:8px 14px;background:#24262c;border:2px solid #34373f;display:flex;flex-direction:column;justify-content:center;min-height:64px}
+#tally{border-radius:14px;padding:8px 12px 8px 14px;background:#24262c;border:2px solid #34373f;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;min-height:64px}
+#tally .tt{display:flex;flex-direction:column;min-width:0}
+/* 残り時間は数字でなく円で：減っていく円グラフ */
+.ring{--p:1;--c:#fff;border-radius:50%;flex:none;background:conic-gradient(var(--c) calc(var(--p)*1turn),#ffffff22 0);-webkit-mask:radial-gradient(farthest-side,#0000 calc(100% - var(--w)),#000 calc(100% - var(--w) + 1px));mask:radial-gradient(farthest-side,#0000 calc(100% - var(--w)),#000 calc(100% - var(--w) + 1px));transition:background .3s}
+.ring.big{width:64px;height:64px;--w:11px}.ring.sm{width:40px;height:40px;--w:8px}.ring.xs{width:34px;height:34px;--w:7px}
+.ring.low{--c:var(--yel)}.ring.over{--c:#ff9f43;animation:breathe 2.4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45}}
+#tally.cm .ring,#tally.song .ring{background:conic-gradient(#111 calc(var(--p)*1turn),#0002 0)}
 #tally b{font-size:30px;font-weight:900;letter-spacing:.06em;line-height:1.05}
 #tally .mut{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tally.live{background:var(--red);border-color:#ff7a70;color:#fff;box-shadow:0 0 30px #ff3b3066}#tally.live .mut{color:#fff}
 #tally.cm{background:var(--yel);border-color:#ffe46b;color:#111}#tally.cm .mut{color:#111}
 #tally.song{background:var(--grn);border-color:#7ff0a0;color:#062}#tally.song .mut{color:#062}
-#tClock{border-radius:14px;background:#1c1e23;border:1px solid var(--ln);padding:6px 12px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;min-width:6.5em}
+#tClock{border-radius:14px;background:#1c1e23;border:1px solid var(--ln);padding:6px 10px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px}
 #tClock span{font-size:10px;color:var(--mut)}#tClock b{font-size:22px;line-height:1.1}#tClock b.hot{color:var(--red)}
 /* 中：今いるもの */
 .tbody{padding:4px 12px 0;display:grid;gap:10px}
@@ -387,7 +394,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 #cue:empty{display:none}
 #tSegBox{border-radius:16px;background:#1c1e23;border:1px solid var(--ln);padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:end}
 #tSegBox .lb{grid-column:1/-1;font-size:11px;color:var(--mut)}
-#tSegT{font-size:22px;line-height:1.2;font-weight:900}#tSegR{font-size:32px;line-height:1}#tSegR.over{color:var(--red)}
+#tSegT{font-size:22px;line-height:1.2;font-weight:900;align-self:center}#tSegR{grid-row:span 2;align-self:center}
 #tSegN{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:4px}
 .sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .sigs button{min-height:60px;font-size:16px}
@@ -414,7 +421,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 .rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:52px}
 .rbt button.cur{outline:3px solid var(--yel)}
 #talent.mailing #cue{font-size:20px;padding:10px}
-#talent.mailing #tSegBox{padding:8px 12px}#talent.mailing #tSegT{font-size:16px}#talent.mailing #tSegR{font-size:22px}#talent.mailing #tSegN{display:none}
+#talent.mailing #tSegBox{padding:8px 12px}#talent.mailing #tSegT{font-size:16px}#talent.mailing #tSegR{width:40px;height:40px;--w:8px}#talent.mailing #tSegN{display:none}
 </style>
 <section id="talent" class="hide">
   <div id="tSetup" class="pn" style="display:grid;gap:12px">
@@ -434,13 +441,13 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   </div>
   <div id="tLive" class="hide">
     <div class="tbar">
-      <div id="tally"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div>
-      <div id="tClock" class="hide"><span id="tClockL">終了まで</span><b class="num" id="tClockV"></b></div>
+      <div id="tally"><div class="tt"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div><div class="ring xs hide" id="tBrkR"></div></div>
+      <div id="tClock" class="hide"><div class="ring sm" id="tClockV"></div><span id="tClockL">番組</span></div>
     </div>
     <div class="tbody">
       <div id="tTb" class="hide">スタジオがトークバック中</div>
       <div id="cue"></div>
-      <div id="tSegBox" class="hide"><span class="lb">今のコーナー</span><b id="tSegT"></b><b class="num" id="tSegR"></b><div id="tSegN"></div></div>
+      <div id="tSegBox" class="hide"><span class="lb">今のコーナー</span><b id="tSegT"></b><div class="ring big" id="tSegR"></div><div id="tSegN"></div></div>
       <div id="tLiveMain" style="display:grid;gap:10px">
         <div class="sigs"><button data-s="ok">OK</button><button data-s="wait">待って</button><button data-s="trouble">トラブル</button></div>
         <details class="tmore"><summary>音量・回線・録音</summary>
@@ -631,7 +638,7 @@ function studioMain(){
     });
     p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;setStat('サーバーから切れました（通話は続きます）。再接続中…',false);setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch(e){}},1500)});
     p.on('connection',c=>{
-      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast});sendSeg(c.peer)});
+      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock();if(cmRun)send(c.peer,{t:'cm',on:true,end:cmRun.endEpoch,dur:cmRun.dur});if(M.cast)send(c.peer,{t:'mailCast',token:M.cast});sendSeg(c.peer)});
       c.on('data',d=>onTalentMsg(c.peer,c.metadata||{},d));
       c.on('close',()=>{if(conns.get(c.peer)===c)conns.delete(c.peer)});
     });
@@ -1018,9 +1025,9 @@ function studioMain(){
     if($('cmMute').checked)chans.forEach(ch=>{saved.set(ch.id,ch.state.on);if(ch.state.on){ch.state.on=false;applyState(ch)}});
     let t=ctx.currentTime+0.05;const items=[];
     list.forEach(c=>{const s=ctx.createBufferSource();s.buffer=c.buf;s.connect(cmBus);s.start(t);items.push({c,src:s,start:t,end:t+c.buf.duration,logged:false});t+=c.buf.duration});
-    cmRun={items,end:t,saved,fromQ,endEpoch:Date.now()+(t-ctx.currentTime)*1000};
+    cmRun={items,end:t,saved,fromQ,endEpoch:Date.now()+(t-ctx.currentTime)*1000,dur:t-ctx.currentTime};
     items[items.length-1].src.onended=()=>{if(cmRun&&cmRun.items===items)endCm(false)};
-    sendAll({t:'cm',on:true,end:cmRun.endEpoch});
+    sendAll({t:'cm',on:true,end:cmRun.endEpoch,dur:cmRun.dur});
     toast(`CMに入ります（${list.length}本・${mmss(t-ctx.currentTime)}）`);renderStrips();renderCm();
   }
   function endCm(stopped){
@@ -1201,13 +1208,13 @@ function studioMain(){
   function playSong(t,segId){
     stopSong();stopBgm();
     const saved=muteAll(),src=ctx.createBufferSource(),gg=g(1);src.buffer=t.buf;src.connect(gg);gg.connect(songBus);src.start();
-    songRun={src,g:gg,t0:ctx.currentTime,t,saved,segId};sendAll({t:'song',on:true,end:Date.now()+t.buf.duration*1000});
+    songRun={src,g:gg,t0:ctx.currentTime,t,saved,segId};sendAll({t:'song',on:true,end:Date.now()+t.buf.duration*1000,dur:t.buf.duration});
     src.onended=()=>{if(songRun&&songRun.src===src){songRun=null;restore(saved);sendAll({t:'song',on:false});toast('曲明けです');const cur=RD.items[RD.cur];if(cur&&cur.id===segId)rdNext()}};
     toast(`曲スタート：${t.name}（${mmss(t.buf.duration)}）`);
   }
   function sendSeg(to){
     const cur=RD.items[RD.cur],nx=RD.items[RD.cur+1];
-    const msg={t:'seg',cur:cur?{title:cur.title,kind:cur.kind,until:RD.segStart+plannedSec(cur)*1000}:null,next:nx?{title:nx.title}:null,now:Date.now()};
+    const msg={t:'seg',cur:cur?{title:cur.title,kind:cur.kind,until:RD.segStart+plannedSec(cur)*1000,dur:plannedSec(cur)}:null,next:nx?{title:nx.title}:null,now:Date.now()};
     to?send(to,msg):sendAll(msg);
   }
   function goSeg(i){
@@ -1458,7 +1465,7 @@ function talentMain(){
   let lastSt=['待機中','',false],cmSt=null;
   const paint=(big,small,live,brk)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live);$('tally').classList.toggle('cm',brk==='cm');$('tally').classList.toggle('song',brk==='song')};
   const status=(big,small,live)=>{lastSt=[big,small,live];if(!cmSt)paint(big,small,live)};
-  function cmPaint(){if(!cmSt){paint(...lastSt);return}const off=clock?clock.off:0;const r=(cmSt.end-(Date.now()+off))/1000;paint(cmSt.kind==='song'?'曲中':'CM中','明けまで '+mmss(Math.max(0,r))+'・マイクはOFFです',false,cmSt.kind||'cm')}
+  function cmPaint(){if(!cmSt){$('tBrkR').classList.add('hide');paint(...lastSt);return}const off=clock?clock.off:0;const r=(cmSt.end-(Date.now()+off))/1000;paint(cmSt.kind==='song'?'曲中':'CM中','マイクはOFFです',false,cmSt.kind||'cm');$('tBrkR').classList.remove('hide');setRing($('tBrkR'),Math.max(0,r),cmSt.dur||r)}
   bindRange('tRet',fmtPct,v=>$('tRetEl').volume=v);
 
   async function getMic(){
@@ -1530,19 +1537,25 @@ function talentMain(){
   }
   const sendMsg=m=>{if(conn&&conn.open)try{conn.send(m)}catch(e){}};
   let clock=null,tbOnNow=false,tSeg=null;
+  // 残りの割合を円で見せる（数字は出さない）
+  function setRing(el,remain,total){
+    const f=total>0?Math.max(0,Math.min(1,remain/total)):0;
+    el.style.setProperty('--p',remain<0?1:f);el.classList.toggle('over',remain<0);el.classList.toggle('low',remain>=0&&f<0.2);
+    el.title=remain<0?'予定の時間を過ぎています':'';
+  }
   function paintSeg(){
     const c=tSeg&&tSeg.cur;$('tSegBox').classList.toggle('hide',!c);if(!c)return;
     const r=(c.until-(Date.now()+(tSeg.off||0)))/1000;
-    $('tSegT').textContent=c.title;$('tSegR').textContent=(r<0?'+':'残り ')+mmss(Math.abs(r));$('tSegR').classList.toggle('over',r<0);
+    $('tSegT').textContent=c.title;setRing($('tSegR'),r,+c.dur||r);
     $('tSegN').textContent='次：'+(tSeg.next?tSeg.next.title:'（最後）');
   }
   function onMsg(d){
     if(!d||typeof d!=='object')return;
-    if(d.t==='cm'||d.t==='song'){cmSt=d.on?{end:+d.end||Date.now(),kind:d.t}:(cmSt&&cmSt.kind===d.t?null:cmSt);cmPaint()}
+    if(d.t==='cm'||d.t==='song'){cmSt=d.on?{end:+d.end||Date.now(),kind:d.t,dur:+d.dur||0}:(cmSt&&cmSt.kind===d.t?null:cmSt);cmPaint()}
     else if(d.t==='tally')d.on?status('ON AIR','あなたの声が放送に出ています',true):status('待機中','マイクはスタジオで下がっています');
     else if(d.t==='cue')$('cue').textContent=String(d.text||'').slice(0,80);
     else if(d.t==='tb'){tbOnNow=!!d.on;$('tTb').classList.toggle('hide',!tbOnNow)}
-    else if(d.t==='clock'){clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null};talentClock()}
+    else if(d.t==='clock'){const base=clock&&clock.end===(d.end?+d.end:null)?clock.base:null;clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null,base};talentClock()}
     else if(d.t==='jb'){if(call)setJB(call.peerConnection,Math.max(0,Math.min(400,+d.ms||0)))}
     else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
     else if(d.t==='seg'){tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg();if(d.cur&&d.cur.kind!=='mail'&&TM.view==='mail'&&!TM.open)setView('live')}
@@ -1553,8 +1566,9 @@ function talentMain(){
   function talentClock(){
     if(!clock||(!clock.end&&!clock.start)){$('tClock').classList.add('hide');return}
     const now=Date.now()+clock.off;$('tClock').classList.remove('hide');
-    if(clock.end){const r=(clock.end-now)/1000;$('tClockL').textContent='番組終了まで';$('tClockV').textContent=(r<0?'-':'')+mmss(Math.abs(r));$('tClockV').classList.toggle('hot',r<60)}
-    else{$('tClockL').textContent='本番経過';$('tClockV').textContent=mmss((now-clock.start)/1000);$('tClockV').classList.remove('hot')}
+    if(!clock.end){$('tClock').classList.add('hide');return}
+    if(!clock.base)clock.base=clock.start&&clock.start<clock.end?clock.start:now;
+    $('tClockL').textContent='番組';setRing($('tClockV'),(clock.end-now)/1000,(clock.end-clock.base)/1000);
   }
   async function talentTick(){
     talentClock();if(cmSt)cmPaint();if(tSeg)paintSeg();
