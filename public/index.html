@@ -137,63 +137,146 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 @media(max-width:760px){.bar{grid-template-columns:1fr}}
 </style>
 <section id="studio" class="hide">
-  <div class="bar">
-    <div>
-      <div class="clk num" id="clk">--:--:--</div>
-      <div class="mut"><span class="dot" id="sDot"></span><span id="sStat">準備中…</span></div>
-    </div>
-    <div class="pn clocks">
+  <style>
+  /* 一新した運営画面：上に放送の状態、下に3列（出演者と進行／音／出演者への連絡とメール）。設定は右の引き出し */
+  #studio{max-width:none;padding:0 0 40px;gap:0;display:block}
+  .top{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px max(1.2vw,10px);background:#0c0d10f2;border-bottom:1px solid var(--ln);backdrop-filter:blur(6px)}
+  .t1{display:flex;gap:12px;align-items:center}
+  .lamp{width:112px;height:48px;border-radius:10px;display:grid;place-items:center;font-weight:900;letter-spacing:.08em;font-size:17px;background:#2a2c31;color:#666b74;border:2px solid #3a3d44}
+  .lamp.on{background:var(--red);color:#fff;border-color:#ff7a70;box-shadow:0 0 26px #ff3b3088}
+  .lamp.cm{background:var(--yel);color:#111;border-color:#ffe46b}.lamp.song{background:var(--grn);color:#062;border-color:#7ff0a0}
+  .clk{font-size:30px;font-weight:900;line-height:1}.st{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:26em}
+  #topSeg{background:#16181d;border:1px solid var(--ln);border-radius:12px;padding:6px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px}
+  #topSeg .t{font-size:17px;font-weight:900}#topSeg .sub{font-size:12px;color:var(--mut)}#topSeg .push{font-size:12px;color:var(--yel);font-weight:700}#topSeg b{font-size:26px}#topSeg b.over{color:var(--red)}
+  #topSeg br{display:none}#topSeg .sub{display:none}
+  #topSeg .t,#topSeg .push{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .t4 button{padding:6px 11px}
+  .t3{display:flex;gap:14px;align-items:center}
+  .t3 .k{display:grid;line-height:1.1}.t3 .k span{font-size:11px;color:var(--mut)}.t3 .k b{font-size:22px}.t3 .k b.hot{color:var(--red)}
+  .t3 input{min-height:34px;padding:2px 6px;font-size:14px;width:7.2em}
+  .t4{display:flex;gap:6px;align-items:center}
+  .t4 #rec.on{animation:blink 1s infinite}
+  .deck{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) minmax(0,1.05fr);gap:12px;padding:12px max(1.2vw,10px);align-items:start}
+  .col{display:grid;gap:12px;min-width:0}
+  #studio .pn{border-top:4px solid var(--ln);padding:12px 14px}
+  #studio .pn>h2,#studio .mtop h2{font-size:16px;color:var(--ink);font-weight:900;letter-spacing:.02em}
+  #castPn{border-top-color:var(--red)}#rdPn{border-top-color:#ff8a65}#cmPn{border-top-color:var(--yel)}#bgmPn{border-top-color:var(--grn)}#sePn{border-top-color:var(--blu)}#tbPn{border-top-color:#c58bff}#mailPn{border-top-color:#ff7eb6}
+  #strips{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+  #studio .strip .nm{flex-wrap:wrap}#studio .strip .nm .n{white-space:nowrap}
+  .mrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;margin:2px 0 10px;font-size:12px;color:var(--mut)}
+  .mrow .meter{height:14px}
+  #studio .colC .mgrid{grid-template-columns:1fr}#studio .colC .mgrid>div:last-child{order:-1}
+  #studio .colC #mailList,#studio .colC #mailAdopt{max-height:460px}
+  #studio #bgmNow b,#studio #cmNow b{font-size:26px}
+  #studio #pads{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+  #studio #tb{min-height:58px}
+  .drawer{position:fixed;inset:0 0 0 auto;width:min(760px,100%);background:#101115;border-left:1px solid var(--ln);z-index:8;overflow:auto;padding:14px;display:grid;gap:12px;align-content:start;box-shadow:-20px 0 50px #0009}
+  .drawer .dh{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-14px;background:#101115;padding:8px 0;z-index:1}
+  .scrim{position:fixed;inset:0;background:#0007;z-index:7}
+  @media(max-width:1280px){.deck{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.colC{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
+  @media(max-width:1100px){.top{grid-template-columns:auto minmax(0,1fr) auto}.t3{grid-column:1/-1;order:3}}
+  @media(max-width:820px){.deck{grid-template-columns:1fr}.colC{grid-template-columns:1fr}.top{grid-template-columns:1fr}.t1,.t4{flex-wrap:wrap}}
+  </style>
+  <header class="top">
+    <div class="t1"><div class="lamp" id="airLamp">OFF AIR</div><div><div class="clk num" id="clk">--:--:--</div><div class="mut st"><span class="dot" id="sDot"></span><span id="sStat">準備中…</span></div></div></div>
+    <div id="topSeg"></div>
+    <div class="t3">
       <div class="k"><span>本番経過</span><b class="num" id="elapsed">--:--</b></div>
       <div class="k"><span>終了まで</span><b class="num" id="remain">--:--</b></div>
-      <div class="row"><button id="progBtn">本番スタート</button><label class="row mut" style="flex-wrap:nowrap">終了時刻<input type="time" id="endAt" style="width:8.5em"></label></div>
+      <div class="k"><span>終了時刻</span><input type="time" id="endAt"></div>
+      <button id="progBtn">本番スタート</button>
     </div>
-    <div class="pn" id="invite">
-      <div id="qr"></div>
-      <div>
-        <div class="mut">ルームコード</div>
-        <div class="code" id="code">-----</div>
-        <div class="row" style="margin-top:4px"><button id="copyInv">招待URLをコピー</button><button id="newCode">コード変更</button></div>
-      </div>
-      <div id="invUrl" style="grid-column:1/-1"></div>
-    </div>
-  </div>
+    <div class="t4"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー</button><button id="openInv">招待 <b id="codeMini" class="num"></b></button><button id="openSet">設定</button></div>
+  </header>
 
-  <div id="startPane" class="pn" style="text-align:center;padding:26px">
+  <div id="startPane" class="pn" style="text-align:center;padding:26px;margin:12px max(1.2vw,10px)">
     <p id="startMsg">ブラウザで音を鳴らす許可が要るので、最初に1回押してください。</p>
     <button class="pri" id="startBtn" style="font-size:18px;padding:12px 28px">卓を起動する</button>
   </div>
 
-  <div id="strips"></div>
-  <div class="row"><button id="addLocal">＋スタジオのマイクを卓に足す（こちら側で話す人）</button><select id="micSel" style="width:auto;max-width:320px"><option value="">既定のマイク</option></select></div>
-
-  <style>
+  <div class="deck">
+    <div class="col colA">
+      <div class="pn" id="castPn">
+        <h2>出演者</h2>
+        <div class="mrow"><span>放送の音</span><div class="meter"><i id="mMeter"></i></div></div>
+        <div id="strips"></div>
+        <div class="row" style="margin-top:10px"><button id="addLocal">＋スタジオのマイクを足す</button><select id="micSel" style="width:auto;max-width:260px"><option value="">既定のマイク</option></select></div>
+      </div>
+      <style>
   #rdNow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#0b0c0e;border-radius:12px;padding:12px 14px;margin-bottom:10px}
   #rdNow .t{font-size:22px;font-weight:900}#rdNow b{font-size:30px;line-height:1}#rdNow b.over{color:var(--red)}
   #rdNow .sub{font-size:13px;color:var(--mut)}#rdNow .push{color:var(--yel);font-weight:700}
   .rdl{display:grid;gap:4px}
-  .rdrow{display:grid;grid-template-columns:2em 7em minmax(0,1fr) 5.5em 5.5em auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--pn2);font-size:14px}
+  .rdrow{display:grid;grid-template-columns:1.6em auto minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--pn2);font-size:14px}
   .rdrow.cur{outline:2px solid var(--red);background:#2a1a1c}.rdrow.done{opacity:.55}
-  .rdrow .k{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--ln);text-align:center;white-space:nowrap}
+  .rdrow .pl{font-size:12px;white-space:nowrap}.rdrow .k{font-size:12px;border-radius:99px;padding:2px 8px;background:var(--ln);text-align:center;white-space:nowrap}
   .rdrow button{min-height:36px;padding:2px 10px}
   .rde{display:grid;grid-template-columns:7.5em minmax(0,1fr) 5em minmax(0,1fr) auto auto auto;gap:6px;align-items:center}
   .rde input,.rde select{min-height:38px;padding:4px 8px;font-size:14px}
   @media(max-width:760px){.rdrow{grid-template-columns:2em 1fr auto}.rdrow .k,.rdrow .pl{display:none}.rde{grid-template-columns:1fr 1fr}}
   </style>
-  <div class="pn" id="rdPn">
+      <div class="pn" id="rdPn">
     <div class="mtop"><h2 style="margin:0">進行表</h2><div class="row"><button id="rdNext" class="pri">次へ進む <kbd>N</kbd></button><button id="rdEdit">編集</button><button id="rdReset">最初に戻す</button></div></div>
     <div id="rdNow"></div>
     <div id="rdList" class="rdl"></div>
     <div id="rdEditBox" class="hide" style="display:grid;gap:6px;margin-top:8px"></div>
   </div>
-
-  <style>
+    </div>
+    <div class="col colB">
+      <div class="pn" id="cmPn">
+      <h2>CM</h2>
+      <div id="cmNow"><div><span class="mut" id="cmName">CM待機中</span><div class="mut" id="cmNext"></div></div><b class="num" id="cmRem"></b><div class="prog"><i id="cmProg"></i></div></div>
+      <div class="row" style="margin-bottom:6px">
+        <button id="cmGo" class="pri">CMへ（枠を流す）</button><button id="cmStop">CMを止める</button>
+        <button id="addCm">CMを追加</button><input type="file" id="cmFile" accept="audio/*" multiple class="hide">
+      </div>
+      <div class="lab"><span>CM音量</span><input type="range" id="cmVol" min="0" max="1.5" step="0.01" value="1"><output id="cmVolO"></output></div>
+      <label class="row mut"><input type="checkbox" id="cmMute" checked> CMの間は出演者のマイクを切り、明けたら元に戻す</label>
+      <label class="row mut"><input type="checkbox" id="cmBgm" checked> CMに入るときBGMをフェードアウトする</label>
+      <h2 style="margin:12px 0 4px">次のCM枠 <span class="mut" id="cmQSum"></span></h2>
+      <div id="cmQ"></div>
+      <details style="margin-top:8px" open><summary>CMの一覧（＋で次の枠に入れる・▶で1本だけ流す）</summary><div id="cmLib"></div></details>
+      <details style="margin-top:4px"><summary>放送したCMの記録</summary><div id="cmLog"></div><div class="row" style="margin-top:6px"><button id="cmLogSave">記録を保存（CSV）</button><button id="cmLogClr">記録を消す</button></div></details>
+    </div>
+      <div class="pn" id="bgmPn">
+      <h2>BGM</h2>
+      <div id="bgmNow"><span class="n mut" id="bgmName">停止中</span><b class="num" id="bgmRem"></b><div class="prog"><i id="bgmProg"></i></div></div>
+      <div class="row" style="margin-bottom:6px">
+        <button id="addBgm">曲を追加</button><input type="file" id="bgmFile" accept="audio/*" multiple class="hide">
+        <button id="bgmStop">フェードアウト <kbd>B</kbd></button>
+        <button id="duck">BGM下げ <kbd>D</kbd></button>
+      </div>
+      <div class="lab"><span>BGM音量</span><input type="range" id="bgmVol" min="0" max="1" step="0.01" value="0.5"><output id="bgmVolO"></output></div>
+      <div class="lab"><span>フェード</span><input type="range" id="fadeT" min="0" max="6" step="0.5" value="1.5"><output id="fadeTO"></output></div>
+      <div class="lab"><span>下げる量</span><input type="range" id="duckD" min="0.05" max="0.8" step="0.01" value="0.28"><output id="duckDO"></output></div>
+      <label class="row mut" style="margin:4px 0"><input type="checkbox" id="autoDuck" checked> しゃべっている間はBGMを自動で下げる</label>
+      <div id="trks"></div>
+    </div>
+      <div class="pn" id="sePn">
+      <h2>SE・ジングル <span class="mut"><kbd>1</kbd>〜<kbd>0</kbd> で再生、<kbd>Esc</kbd> で全部止める</span></h2>
+      <div class="row" style="margin-bottom:6px"><button id="addSe">SEを追加</button><input type="file" id="seFile" accept="audio/*" multiple class="hide"><button id="seStop">全部止める</button><button id="seDel">削除モード</button></div>
+      <div class="lab"><span>SE音量</span><input type="range" id="seVol" min="0" max="1.5" step="0.01" value="0.9"><output id="seVolO"></output></div>
+      <div id="pads"></div>
+      <p class="mut" style="margin:8px 0 0">追加した曲とSEはこのPCのブラウザに保存されるので、再読み込みしても消えません。</p>
+    </div>
+    </div>
+    <div class="col colC">
+      <div class="pn" id="tbPn">
+      <h2>トークバック・カンペ（出演者にだけ届く）</h2>
+      <div class="row" style="margin-bottom:6px"><span class="mut">送り先</span><select id="cueTo" style="width:auto"><option value="">全員</option></select></div>
+      <button id="tb">押している間トークバック <kbd>T</kbd></button>
+      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="text" id="cueTxt" placeholder="カンペ（Enterで送信）"><button id="cueSend">送る</button></div>
+      <div class="cues" style="margin-top:8px" id="cueQuick"></div>
+      <button id="cueClr" style="margin-top:8px">カンペを消す</button>
+    </div>
+      <style>
   .mtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px}
   .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:8px}
   #mailList,#mailAdopt{max-height:560px;overflow:auto;padding-right:4px}
   .crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:6px;align-items:center}
   @media(max-width:900px){.mgrid{grid-template-columns:1fr}.crow{grid-template-columns:1fr 1fr}}
   </style>
-  <div class="pn" id="mailPn">
+      <div class="pn" id="mailPn">
     <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
     <div id="mailLogin" class="hide" style="display:grid;gap:8px;max-width:460px">
       <p class="mut" id="mailLoginMsg" style="margin:0"></p>
@@ -224,48 +307,32 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     </div>
     <p id="mailNoBe" class="mut hide" style="margin:0">メールは、Cloudflareに置いた版でだけ使えます。</p>
   </div>
+    </div>
+  </div>
 
-  <div class="grid2">
-    <div class="pn" id="cmPn">
-      <h2>CM</h2>
-      <div id="cmNow"><div><span class="mut" id="cmName">CM待機中</span><div class="mut" id="cmNext"></div></div><b class="num" id="cmRem"></b><div class="prog"><i id="cmProg"></i></div></div>
-      <div class="row" style="margin-bottom:6px">
-        <button id="cmGo" class="pri">CMへ（枠を流す）</button><button id="cmStop">CMを止める</button>
-        <button id="addCm">CMを追加</button><input type="file" id="cmFile" accept="audio/*" multiple class="hide">
+  <div class="scrim hide" id="scrim"></div>
+  <div class="drawer hide" id="drawer">
+    <div class="dh"><h2 style="margin:0;font-size:18px;color:var(--ink)">設定</h2><button id="closeSet">閉じる</button></div>
+    <div class="pn" id="invite">
+      <div id="qr"></div>
+      <div>
+        <div class="mut">ルームコード</div>
+        <div class="code" id="code">-----</div>
+        <div class="row" style="margin-top:4px"><button id="copyInv">招待URLをコピー</button><button id="newCode">コード変更</button></div>
       </div>
-      <div class="lab"><span>CM音量</span><input type="range" id="cmVol" min="0" max="1.5" step="0.01" value="1"><output id="cmVolO"></output></div>
-      <label class="row mut"><input type="checkbox" id="cmMute" checked> CMの間は出演者のマイクを切り、明けたら元に戻す</label>
-      <label class="row mut"><input type="checkbox" id="cmBgm" checked> CMに入るときBGMをフェードアウトする</label>
-      <h2 style="margin:12px 0 4px">次のCM枠 <span class="mut" id="cmQSum"></span></h2>
-      <div id="cmQ"></div>
-      <details style="margin-top:8px" open><summary>CMの一覧（＋で次の枠に入れる・▶で1本だけ流す）</summary><div id="cmLib"></div></details>
-      <details style="margin-top:4px"><summary>放送したCMの記録</summary><div id="cmLog"></div><div class="row" style="margin-top:6px"><button id="cmLogSave">記録を保存（CSV）</button><button id="cmLogClr">記録を消す</button></div></details>
+      <div id="invUrl" style="grid-column:1/-1"></div>
     </div>
-
-    <div class="pn">
-      <h2>BGM</h2>
-      <div id="bgmNow"><span class="n mut" id="bgmName">停止中</span><b class="num" id="bgmRem"></b><div class="prog"><i id="bgmProg"></i></div></div>
-      <div class="row" style="margin-bottom:6px">
-        <button id="addBgm">曲を追加</button><input type="file" id="bgmFile" accept="audio/*" multiple class="hide">
-        <button id="bgmStop">フェードアウト <kbd>B</kbd></button>
-        <button id="duck">BGM下げ <kbd>D</kbd></button>
-      </div>
-      <div class="lab"><span>BGM音量</span><input type="range" id="bgmVol" min="0" max="1" step="0.01" value="0.5"><output id="bgmVolO"></output></div>
-      <div class="lab"><span>フェード</span><input type="range" id="fadeT" min="0" max="6" step="0.5" value="1.5"><output id="fadeTO"></output></div>
-      <div class="lab"><span>下げる量</span><input type="range" id="duckD" min="0.05" max="0.8" step="0.01" value="0.28"><output id="duckDO"></output></div>
-      <label class="row mut" style="margin:4px 0"><input type="checkbox" id="autoDuck" checked> しゃべっている間はBGMを自動で下げる</label>
-      <div id="trks"></div>
+    <div class="pn" id="outPn">
+      <h2>音量・出力・モニター</h2>
+      <div class="lab"><span>マスター</span><input type="range" id="mVol" min="0" max="1.5" step="0.01" value="1"><output id="mVolO"></output></div>
+      <div class="lab"><span>返しの音量</span><input type="range" id="retVol" min="0" max="1.5" step="0.01" value="0.9"><output id="retVolO"></output></div>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>放送の出力先</span><select id="sink"><option value="">既定のスピーカー</option></select></div>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>モニター出力</span><select id="monSink"><option value="off">使わない</option></select></div>
+      <div class="lab"><span>モニター音量</span><input type="range" id="monVol" min="0" max="1.5" step="0.01" value="0.9"><output id="monVolO"></output></div>
+      <div class="row" style="margin-top:6px"><button id="devRefresh">機器の一覧を更新</button><span class="mut" id="monState"></span></div>
+      <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
-
-    <div class="pn">
-      <h2>SE・ジングル <span class="mut"><kbd>1</kbd>〜<kbd>0</kbd> で再生、<kbd>Esc</kbd> で全部止める</span></h2>
-      <div class="row" style="margin-bottom:6px"><button id="addSe">SEを追加</button><input type="file" id="seFile" accept="audio/*" multiple class="hide"><button id="seStop">全部止める</button><button id="seDel">削除モード</button></div>
-      <div class="lab"><span>SE音量</span><input type="range" id="seVol" min="0" max="1.5" step="0.01" value="0.9"><output id="seVolO"></output></div>
-      <div id="pads"></div>
-      <p class="mut" style="margin:8px 0 0">追加した曲とSEはこのPCのブラウザに保存されるので、再読み込みしても消えません。</p>
-    </div>
-
-    <div class="pn">
+    <div class="pn" id="fxPn">
       <h2>エフェクト（かけるかどうかは出演者ごと）</h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.28"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.45"><output id="eFbO"></output></div>
@@ -275,38 +342,14 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="row" style="margin-top:6px"><button class="fx" id="allEcho">全員にエコー</button><button class="fx" id="allRev">全員にリバーブ</button></div>
       <p class="mut" style="margin:8px 0 0">声の加工（電話・メガホン・ロボ）とEQは、各出演者の「詳細」から変えられます。</p>
     </div>
-
-    <div class="pn">
-      <h2>トークバック・カンペ（出演者にだけ届く）</h2>
-      <div class="row" style="margin-bottom:6px"><span class="mut">送り先</span><select id="cueTo" style="width:auto"><option value="">全員</option></select></div>
-      <button id="tb">押している間トークバック <kbd>T</kbd></button>
-      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="text" id="cueTxt" placeholder="カンペ（Enterで送信）"><button id="cueSend">送る</button></div>
-      <div class="cues" style="margin-top:8px" id="cueQuick"></div>
-      <button id="cueClr" style="margin-top:8px">カンペを消す</button>
-    </div>
-
-    <div class="pn">
-      <h2>マスター・モニター</h2>
-      <div class="meter" style="height:16px;margin-bottom:8px"><i id="mMeter"></i></div>
-      <div class="lab"><span>マスター</span><input type="range" id="mVol" min="0" max="1.5" step="0.01" value="1"><output id="mVolO"></output></div>
-      <div class="lab"><span>返しの音量</span><input type="range" id="retVol" min="0" max="1.5" step="0.01" value="0.9"><output id="retVolO"></output></div>
-      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>放送の出力先</span><select id="sink"><option value="">既定のスピーカー</option></select></div>
-      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>モニター出力</span><select id="monSink"><option value="off">使わない</option></select></div>
-      <div class="lab"><span>モニター音量</span><input type="range" id="monVol" min="0" max="1.5" step="0.01" value="0.9"><output id="monVolO"></output></div>
-      <div class="row" style="margin-top:6px"><button id="devRefresh">機器の一覧を更新</button><span class="mut" id="monState"></span></div>
-      <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
-    </div>
-
-    <div class="pn">
+    <div class="pn" id="recPn">
       <h2>録音（マルチトラック）</h2>
-      <div class="row"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー <kbd>M</kbd></button></div>
-      <input type="text" id="markTxt" placeholder="マーカーのメモ（空でもOK）" style="margin-top:8px">
-      <p class="mut" style="margin:8px 0">放送音・出演者ひとりずつの素の声を、別々のファイルで録ります。マーカーはAudacityのラベル形式（.txt）で書き出します。</p>
+      <input type="text" id="markTxt" placeholder="次に打つマーカーのメモ（空でもOK）">
+      <p class="mut" style="margin:8px 0">録音は上のバーの「録音開始」で始めます。放送音と、出演者ひとりずつの素の声を別々のファイルで録ります。マーカーはAudacityのラベル形式（.txt）で書き出します。</p>
       <label class="row mut"><input type="checkbox" id="bkOn" checked> 出演者のスマホ側でも高音質で録って送ってもらう（回線が乱れても、きれいな声が残ります）</label>
       <div id="files" style="margin-top:8px"></div>
     </div>
-
-    <div class="pn">
+    <div class="pn" id="netPn">
       <h2>回線の設定</h2>
       <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>新しい出演者</span><select id="jbDef"><option value="0">超低遅延（回線が良いとき）</option><option value="80">標準（おすすめ）</option><option value="200">安定（回線が悪いとき）</option></select></div>
       <details style="margin-top:6px"><summary>TURNサーバー（4G/5Gでつながらないとき）</summary>
@@ -536,7 +579,7 @@ function studioMain(){
     return u;
   }
   function renderInvite(){
-    $('code').textContent=code;const u=inviteUrl();$('invUrl').textContent=u;
+    $('code').textContent=code;$('codeMini').textContent=code;const u=inviteUrl();$('invUrl').textContent=u;
     try{const q=qrcode(0,'M');q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('qr').textContent=''}
   }
   let be=null;
@@ -772,7 +815,7 @@ function studioMain(){
       el.innerHTML=`<div class="nm"><span class="n"></span><span class="tags">${tags.map(([t,c])=>`<span class="tag ${c}">${t}</span>`).join('')}</span></div>
         ${ch.sig&&ch.sig.until>Date.now()?`<div class="sig">${SIG[ch.sig.k]}</div>`:''}
         <div class="meter"><i></i></div>
-        <button class="air${s.on?' on':''}">${s.on?'ON AIR':'OFF（押すとON AIR）'}${n<=6?` <kbd>⇧${n}</kbd>`:''}</button>
+        <button class="air${s.on?' on':''}">${s.on?'ON AIR':'マイクOFF'}${n<=6?` <kbd>⇧${n}</kbd>`:''}</button>
         <div class="lab"><span>音量</span><input type="range" class="vol" min="0" max="2" step="0.01"><output></output></div>
         <div class="row"><button class="fx e${s.echo?' on':''}">エコー</button><button class="fx r${s.rev?' on':''}">リバーブ</button><button class="pfl p${s.pfl?' on':''}">PFL</button></div>
         <details${ch.open?' open':''}><summary>詳細（声の加工・EQ・回線）</summary>
@@ -1209,6 +1252,23 @@ function studioMain(){
   }
   renderRD();
 
+  /* ----- 上のバー・設定の引き出し ----- */
+  function topUi(){
+    $('topSeg').innerHTML=$('rdNow').innerHTML;
+    const L=$('airLamp'),live=[...chans.values()].some(c=>c.state.on);
+    const mode=cmRun?'cm':songRun?'song':live?'on':'';
+    L.className='lamp'+(mode?' '+mode:'');L.textContent=mode==='cm'?'CM中':mode==='song'?'曲中':live?'ON AIR':'OFF AIR';
+  }
+  function openDrawer(focusId){
+    $('drawer').classList.remove('hide');$('scrim').classList.remove('hide');
+    if(focusId){const el=$(focusId);if(el)el.scrollIntoView({block:'start'})}
+  }
+  function closeDrawer(){$('drawer').classList.add('hide');$('scrim').classList.add('hide')}
+  $('openSet').onclick=()=>openDrawer('outPn');
+  $('openInv').onclick=()=>openDrawer('invite');
+  $('closeSet').onclick=closeDrawer;$('scrim').onclick=closeDrawer;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('drawer').classList.contains('hide')){closeDrawer();e.stopImmediatePropagation()}},true);
+
   /* ----- SE ----- */
   const seLive=new Set();let seDelMode=false;
   $('addSe').onclick=()=>$('seFile').click();
@@ -1340,7 +1400,7 @@ function studioMain(){
         $('bgmRem').textContent='残り '+mmss(rem);$('bgmRem').classList.toggle('hot',!cur.src.loop&&rem<10);$('bgmProg').style.width=(pos/d*100)+'%';}
       else{$('bgmName').textContent='停止中';$('bgmName').classList.add('mut');$('bgmRem').textContent='';$('bgmProg').style.width='0'}
       if(recSess)$('recT').textContent='● '+mmss((Date.now()-recSess.start)/1000);
-      cmUi();rdUi();
+      cmUi();rdUi();topUi();
     }
     requestAnimationFrame(loop);
   }
