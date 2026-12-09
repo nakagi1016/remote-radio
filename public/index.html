@@ -368,31 +368,53 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 </section>
 
 <style>
-#talent{max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));display:grid;gap:12px}
-#tally{border-radius:18px;padding:18px;text-align:center;background:var(--pn2);border:1px solid var(--ln)}
-#tally b{display:block;font-size:44px;font-weight:900;letter-spacing:.08em;line-height:1.1}
-#tally.live{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 40px #ff3b3077}
-#tally.live .mut{color:#fff}
-#tClock{display:flex;justify-content:space-between;align-items:baseline;padding:8px 14px}
-#tClock b{font-size:34px;line-height:1}#tClock b.hot{color:var(--red)}
-#tally.cm{background:var(--yel);border-color:var(--yel);color:#111}#tally.cm .mut{color:#111}
-#tTb{background:var(--yel);color:#111;font-weight:900;text-align:center;border-radius:10px;padding:8px}
-#cue{min-height:90px;border-radius:14px;background:#fff;color:#111;padding:14px;font-size:28px;font-weight:900;line-height:1.25;display:grid;place-items:center;text-align:center;word-break:break-word}
+#talent{max-width:560px;margin:0 auto;padding:0 0 calc(132px + env(safe-area-inset-bottom))}
+#tSetup{margin:calc(14px + env(safe-area-inset-top)) 14px 0}
+/* 上：放送の状態（常に表示） */
+.tbar{position:sticky;top:0;z-index:4;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#121316f0;backdrop-filter:blur(6px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:stretch}
+#tally{border-radius:14px;padding:8px 14px;background:#24262c;border:2px solid #34373f;display:flex;flex-direction:column;justify-content:center;min-height:64px}
+#tally b{font-size:30px;font-weight:900;letter-spacing:.06em;line-height:1.05}
+#tally .mut{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tally.live{background:var(--red);border-color:#ff7a70;color:#fff;box-shadow:0 0 30px #ff3b3066}#tally.live .mut{color:#fff}
+#tally.cm{background:var(--yel);border-color:#ffe46b;color:#111}#tally.cm .mut{color:#111}
+#tally.song{background:var(--grn);border-color:#7ff0a0;color:#062}#tally.song .mut{color:#062}
+#tClock{border-radius:14px;background:#1c1e23;border:1px solid var(--ln);padding:6px 12px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end;min-width:6.5em}
+#tClock span{font-size:10px;color:var(--mut)}#tClock b{font-size:22px;line-height:1.1}#tClock b.hot{color:var(--red)}
+/* 中：今いるもの */
+.tbody{padding:4px 12px 0;display:grid;gap:10px}
+#tTb{background:var(--yel);color:#111;font-weight:900;text-align:center;border-radius:12px;padding:10px;font-size:17px;animation:blink 1s infinite}
+#cue{border-radius:16px;background:#fff;color:#111;padding:16px;font-size:30px;font-weight:900;line-height:1.25;text-align:center;word-break:break-word;box-shadow:0 0 0 4px #ffffff33}
 #cue:empty{display:none}
-#tSegBox{padding:10px 14px}#tSegT{font-size:18px}#tSegR{font-size:22px}#tSegR.over{color:var(--red)}
-.seg button{flex:1}
-#talent.mailing #tally{padding:8px}#talent.mailing #tally b{font-size:22px}#talent.mailing #tally .mut{font-size:11px}
-#talent.mailing #cough{min-height:48px;font-size:15px}#talent.mailing #cue{min-height:0;font-size:18px;padding:8px}
-.rdr{background:#fff;color:#111;border-radius:14px;padding:16px;display:grid;gap:6px}
+#tSegBox{border-radius:16px;background:#1c1e23;border:1px solid var(--ln);padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:end}
+#tSegBox .lb{grid-column:1/-1;font-size:11px;color:var(--mut)}
+#tSegT{font-size:22px;line-height:1.2;font-weight:900}#tSegR{font-size:32px;line-height:1}#tSegR.over{color:var(--red)}
+#tSegN{grid-column:1/-1;font-size:13px;color:var(--mut);margin-top:4px}
+.sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sigs button{min-height:60px;font-size:16px}
+.sigs button[data-s=trouble]{border-color:#6b2a2a;color:#ff8a80}
+.tmore{background:#1c1e23;border:1px solid var(--ln);border-radius:14px;padding:4px 14px}
+.tmore summary{min-height:46px;font-size:14px}
+.tmore .in{display:grid;gap:10px;padding:4px 0 12px}
+#tLat.bad{color:var(--yel)}
+/* 下：親指の位置に固定 */
+.tdock{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#0d0e11f5;border-top:1px solid var(--ln);padding:8px 12px calc(10px + env(safe-area-inset-bottom));backdrop-filter:blur(6px)}
+.tdock .inner{max-width:536px;margin:0 auto;display:grid;gap:8px}
+.tdock .meter{height:6px}
+.tdock .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8px}
+#cough{min-height:58px;font-size:18px;width:100%;border-radius:14px}
+#cough.on{background:var(--yel);border-color:var(--yel);color:#111}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible;padding:0}
+.seg button{min-height:58px;border-radius:14px;font-size:15px;padding:4px 6px;line-height:1.2}
+.seg button.on{background:var(--ink);color:#111;border-color:var(--ink)}
+#tMailN{display:block;font-size:11px;font-weight:700;opacity:.85}
+/* メールを読む画面 */
+.rdr{background:#fff;color:#111;border-radius:16px;padding:16px;display:grid;gap:6px}
 .rdr .mut{color:#555}.rdr .rn{font-size:26px;font-weight:900;line-height:1.2}
 .rdr .bd{white-space:pre-wrap;word-break:break-word;line-height:1.6;font-size:var(--msz,24px)}
-.rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:50px}
+.rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:52px}
 .rbt button.cur{outline:3px solid var(--yel)}
-#cough{min-height:80px;font-size:20px;width:100%}
-#cough.on{background:var(--yel);border-color:var(--yel);color:#111}
-.sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.sigs button{min-height:56px}
-#tLat.bad{color:var(--yel)}
+#talent.mailing #cue{font-size:20px;padding:10px}
+#talent.mailing #tSegBox{padding:8px 12px}#talent.mailing #tSegT{font-size:16px}#talent.mailing #tSegR{font-size:22px}#talent.mailing #tSegN{display:none}
 </style>
 <section id="talent" class="hide">
   <div id="tSetup" class="pn" style="display:grid;gap:12px">
@@ -410,26 +432,27 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <p class="mut" style="margin:0">つないでいる間は画面を消さず、このページを開いたままにしてください。Bluetoothイヤホンだと返しが0.2秒ほど遅れます。</p>
     <div id="tWarn" class="warn hide"></div>
   </div>
-  <div id="tLive" class="hide" style="display:grid;gap:12px">
-    <div class="mtabs seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
-    <div id="tally"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div>
-    <div id="tClock" class="pn hide"><span class="mut" id="tClockL">終了まで</span><b class="num" id="tClockV"></b></div>
-    <div id="tSegBox" class="pn hide"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b id="tSegT"></b><b class="num" id="tSegR"></b></div><div class="mut" id="tSegN"></div></div>
-    <div id="tTb" class="hide">スタジオがトークバック中</div>
-    <div id="cue"></div>
-    <button id="cough">カフ（押すとマイクを切る）</button>
-    <div id="tLiveMain" style="display:grid;gap:12px">
-    <div class="sigs"><button data-s="ok">OK</button><button data-s="wait">ちょっと待って</button><button data-s="trouble">トラブル</button></div>
-    <div class="pn" style="display:grid;gap:10px">
-      <div class="mut">自分のマイク</div>
-      <div class="meter" style="height:14px"><i id="tMeter"></i></div>
-      <div class="lab"><span>返しの音量</span><input type="range" id="tRet" min="0" max="1" step="0.01" value="1"><output id="tRetO"></output></div>
-      <div class="mut" id="tLat"></div>
-      <div class="mut" id="tBk"></div>
-      <button id="tBkSave" class="hide">このスマホの録音を保存（予備）</button>
+  <div id="tLive" class="hide">
+    <div class="tbar">
+      <div id="tally"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div>
+      <div id="tClock" class="hide"><span id="tClockL">終了まで</span><b class="num" id="tClockV"></b></div>
     </div>
-    <button id="tEnd">接続を終える</button>
-    </div>
+    <div class="tbody">
+      <div id="tTb" class="hide">スタジオがトークバック中</div>
+      <div id="cue"></div>
+      <div id="tSegBox" class="hide"><span class="lb">今のコーナー</span><b id="tSegT"></b><b class="num" id="tSegR"></b><div id="tSegN"></div></div>
+      <div id="tLiveMain" style="display:grid;gap:10px">
+        <div class="sigs"><button data-s="ok">OK</button><button data-s="wait">待って</button><button data-s="trouble">トラブル</button></div>
+        <details class="tmore"><summary>音量・回線・録音</summary>
+          <div class="in">
+            <div class="lab"><span>返しの音量</span><input type="range" id="tRet" min="0" max="1" step="0.01" value="1"><output id="tRetO"></output></div>
+            <div class="mut" id="tLat"></div>
+            <div class="mut" id="tBk"></div>
+            <button id="tBkSave" class="hide">このスマホの録音を保存（予備）</button>
+            <button id="tEnd">接続を終える</button>
+          </div>
+        </details>
+      </div>
     <div id="tMailView" class="hide" style="display:grid;gap:10px">
       <div id="tmBrowse" style="display:grid;gap:8px">
         <div class="mtabs" id="tmCorners"></div>
@@ -447,6 +470,14 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
         <div class="rbt"><button id="trBack">一覧に戻る</button><button id="trNext">次の採用メール</button><button id="trSm">文字−</button><button id="trLg">文字＋</button></div>
       </div>
     </div>
+    </div>
+    <div class="tdock"><div class="inner">
+      <div class="meter"><i id="tMeter"></i></div>
+      <div class="row2">
+        <button id="cough">カフ</button>
+        <div class="seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
+      </div>
+    </div></div>
   </div>
   <audio id="tRetEl" playsinline autoplay></audio>
 </section>
@@ -1163,15 +1194,15 @@ function studioMain(){
   function muteAll(){const saved=new Map();chans.forEach(ch=>{saved.set(ch.id,ch.state.on);if(ch.state.on){ch.state.on=false;applyState(ch);sendState(ch)}});renderStrips();return saved}
   function restore(saved){saved.forEach((on,id)=>{const ch=chans.get(id);if(ch&&on){ch.state.on=true;applyState(ch);sendState(ch)}});renderStrips()}
   function stopSong(){
-    const r=songRun;if(!r)return;songRun=null;
+    const r=songRun;if(!r)return;songRun=null;sendAll({t:'song',on:false});
     try{r.src.onended=null;const now=ctx.currentTime;r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(0,now+0.8);r.src.stop(now+0.85)}catch(e){}
     restore(r.saved);
   }
   function playSong(t,segId){
     stopSong();stopBgm();
     const saved=muteAll(),src=ctx.createBufferSource(),gg=g(1);src.buffer=t.buf;src.connect(gg);gg.connect(songBus);src.start();
-    songRun={src,g:gg,t0:ctx.currentTime,t,saved,segId};
-    src.onended=()=>{if(songRun&&songRun.src===src){songRun=null;restore(saved);toast('曲明けです');const cur=RD.items[RD.cur];if(cur&&cur.id===segId)rdNext()}};
+    songRun={src,g:gg,t0:ctx.currentTime,t,saved,segId};sendAll({t:'song',on:true,end:Date.now()+t.buf.duration*1000});
+    src.onended=()=>{if(songRun&&songRun.src===src){songRun=null;restore(saved);sendAll({t:'song',on:false});toast('曲明けです');const cur=RD.items[RD.cur];if(cur&&cur.id===segId)rdNext()}};
     toast(`曲スタート：${t.name}（${mmss(t.buf.duration)}）`);
   }
   function sendSeg(to){
@@ -1425,9 +1456,9 @@ function talentMain(){
   let micCfg='';
   const sid=PREFIX+room;
   let lastSt=['待機中','',false],cmSt=null;
-  const paint=(big,small,live,cm)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live);$('tally').classList.toggle('cm',!!cm)};
+  const paint=(big,small,live,brk)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live);$('tally').classList.toggle('cm',brk==='cm');$('tally').classList.toggle('song',brk==='song')};
   const status=(big,small,live)=>{lastSt=[big,small,live];if(!cmSt)paint(big,small,live)};
-  function cmPaint(){if(!cmSt){paint(...lastSt);return}const off=clock?clock.off:0;const r=(cmSt.end-(Date.now()+off))/1000;paint('CM中','明けまで '+mmss(Math.max(0,r))+'（マイクはスタジオで管理しています）',false,true)}
+  function cmPaint(){if(!cmSt){paint(...lastSt);return}const off=clock?clock.off:0;const r=(cmSt.end-(Date.now()+off))/1000;paint(cmSt.kind==='song'?'曲中':'CM中','明けまで '+mmss(Math.max(0,r))+'・マイクはOFFです',false,cmSt.kind||'cm')}
   bindRange('tRet',fmtPct,v=>$('tRetEl').volume=v);
 
   async function getMic(){
@@ -1502,20 +1533,20 @@ function talentMain(){
   function paintSeg(){
     const c=tSeg&&tSeg.cur;$('tSegBox').classList.toggle('hide',!c);if(!c)return;
     const r=(c.until-(Date.now()+(tSeg.off||0)))/1000;
-    $('tSegT').textContent='今：'+c.title;$('tSegR').textContent=(r<0?'+':'残り ')+mmss(Math.abs(r));$('tSegR').classList.toggle('over',r<0);
+    $('tSegT').textContent=c.title;$('tSegR').textContent=(r<0?'+':'残り ')+mmss(Math.abs(r));$('tSegR').classList.toggle('over',r<0);
     $('tSegN').textContent='次：'+(tSeg.next?tSeg.next.title:'（最後）');
   }
   function onMsg(d){
     if(!d||typeof d!=='object')return;
-    if(d.t==='cm'){cmSt=d.on?{end:+d.end||Date.now()}:null;cmPaint()}
+    if(d.t==='cm'||d.t==='song'){cmSt=d.on?{end:+d.end||Date.now(),kind:d.t}:(cmSt&&cmSt.kind===d.t?null:cmSt);cmPaint()}
     else if(d.t==='tally')d.on?status('ON AIR','あなたの声が放送に出ています',true):status('待機中','マイクはスタジオで下がっています');
     else if(d.t==='cue')$('cue').textContent=String(d.text||'').slice(0,80);
     else if(d.t==='tb'){tbOnNow=!!d.on;$('tTb').classList.toggle('hide',!tbOnNow)}
     else if(d.t==='clock'){clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null};talentClock()}
     else if(d.t==='jb'){if(call)setJB(call.peerConnection,Math.max(0,Math.min(400,+d.ms||0)))}
     else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
-    else if(d.t==='seg'){tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg()}
-    else if(d.t==='mailFocus'){if(typeof TM!=='undefined'){TM.corner=String(d.corner||'all');if(TM.filter==='done'||TM.filter==='ng')TM.filter='new';if(TM.view==='mail'&&!TM.open)renderT()}}
+    else if(d.t==='seg'){tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg();if(d.cur&&d.cur.kind!=='mail'&&TM.view==='mail'&&!TM.open)setView('live')}
+    else if(d.t==='mailFocus'){if(typeof TM!=='undefined'){TM.corner=String(d.corner||'all');if(TM.filter==='done'||TM.filter==='ng')TM.filter='new';setView('mail');if(!TM.open)renderT()}}
     else if(d.t==='mailCast')onMailCast(String(d.token||''))
     else if(d.t==='kick'){stopped=true;status('終了','スタジオが接続を終えました');cleanup()}
   }
@@ -1542,7 +1573,7 @@ function talentMain(){
   }
   function stopBk(){if(bk.rec&&bk.rec.state!=='inactive')bk.rec.stop();bk.rec=null;$('tBk').textContent=''}
   function flushBk(){while(bk.queue.length&&conn&&conn.open){const it=bk.queue[0];try{conn.send({t:'bk',cid,ss:it.ss,seq:it.seq,mime:bk.mime,buf:it.buf})}catch(e){break}bk.queue.shift()}}
-  document.querySelectorAll('.sigs button').forEach(bt=>bt.onclick=()=>{sendMsg({t:'sig',k:bt.dataset.s});bt.textContent='送りました';setTimeout(()=>bt.textContent={ok:'OK',wait:'ちょっと待って',trouble:'トラブル'}[bt.dataset.s],1500)});
+  document.querySelectorAll('.sigs button').forEach(bt=>bt.onclick=()=>{sendMsg({t:'sig',k:bt.dataset.s});bt.textContent='送りました';setTimeout(()=>bt.textContent={ok:'OK',wait:'待って',trouble:'トラブル'}[bt.dataset.s],1500)});
   $('tBkSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(bk.all,{type:bk.mime||'audio/webm'}));a.download=`${stamp()}_${safeName(name)}_スマホ録音.${extOf(bk.mime)}`;document.body.appendChild(a);a.click();a.remove()};
   /* ----- メール（出演者が選んで読む） ----- */
   const TST={new:'未読',pick:'候補',adopt:'採用',done:'読んだ',ng:'ボツ'};
@@ -1559,7 +1590,7 @@ function talentMain(){
       const d=await tapi('admin/posts?since='+TM.since);TM.since=Math.max(0,d.now-3000);TM.cfg=d.config;
       let ch=false;d.posts.forEach(p=>{const o=TM.posts.get(p.id);if(o&&o._busy)return;if(!o||o.updated!==p.updated){if(o&&TM.open===o)Object.assign(o,p);else TM.posts.set(p.id,p);ch=true}});
       const n=[...TM.posts.values()].filter(p=>p.status==='new').length,a=[...TM.posts.values()].filter(p=>p.status==='adopt').length;
-      $('tMailN').textContent=(n||a)?` 未読${n}・採用${a}`:'';
+      $('tMailN').textContent=(n||a)?`未読${n} 採用${a}`:'';
       if(ch&&TM.view==='mail'&&!TM.open)renderT();
       if(TM.open)paintReaderState();
     }catch(e){}
@@ -1609,6 +1640,7 @@ function talentMain(){
   $('trNext').onclick=()=>{const nx=nextAdopt(TM.open);if(nx){if(TM.open)tset(TM.open,{reading:''});openReader(nx)}else{$('trNext').textContent='採用メールはもうありません';setTimeout(()=>$('trNext').textContent='次の採用メール',1500)}};
   const resize=d=>{TM.size=Math.max(16,Math.min(44,TM.size+d));store.set('rr-msize',TM.size);$('trBody').parentElement.style.setProperty('--msz',TM.size+'px')};
   $('trSm').onclick=()=>resize(-3);$('trLg').onclick=()=>resize(3);
+  function setView(v){const b=document.querySelector(`#tSeg button[data-v="${v}"]`);if(b)b.click()}
   document.querySelectorAll('#tSeg button').forEach(b=>b.onclick=()=>{
     TM.view=b.dataset.v;document.querySelectorAll('#tSeg button').forEach(x=>x.classList.toggle('on',x===b));
     const m=TM.view==='mail';$('talent').classList.toggle('mailing',m);$('tLiveMain').classList.toggle('hide',m);$('tMailView').classList.toggle('hide',!m);
@@ -1616,7 +1648,7 @@ function talentMain(){
   });
 
   let coughOn=false;
-  $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);$('cough').textContent=coughOn?'カフ中（押すとマイクを戻す）':'カフ（押すとマイクを切る）';sendMsg({t:'cough',on:coughOn})};
+  $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);$('cough').textContent=coughOn?'カフ中（OFF）':'カフ';sendMsg({t:'cough',on:coughOn})};
   $('tEnd').onclick=()=>{if(!confirm('接続を終えますか？'))return;stopped=true;flushBk();setTimeout(cleanup,1500);status('終了','接続を終えました。ページを再読み込みするとつなぎ直せます')};
   function cleanup(){stopBk();try{call&&call.close();conn&&conn.close();peer&&peer.destroy()}catch(e){}mic&&mic.getTracks().forEach(t=>t.stop());try{wake&&wake.release()}catch(e){}}
   async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
