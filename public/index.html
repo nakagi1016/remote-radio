@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>リモート生放送卓</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 放送局のサブ（副調整室）。暗い卓、赤いON AIRランプ、迷わない大きなボタン
+   IDEA: ミキサー卓＋カンペ＋タリーランプ＋局時計
+   PICTURE: 出演者ごとのチャンネルストリップ（メーター・フェーダー・ON AIR）
+   COLOUR/TYPE: 黒い卓 #121316、ON AIR赤、PFLは黄、エフェクトは青
+   LAYOUT: スタジオ=時計バー→ストリップ→操作パネル群。出演者=縦1列で巨大タリー */
+:root{color-scheme:dark;--bg:#121316;--pn:#1c1e23;--pn2:#262930;--ln:#33363e;--ink:#eef0f3;--mut:#9aa0aa;--red:#ff3b30;--grn:#30d158;--blu:#4ea1ff;--yel:#ffd60a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+button{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blu);outline-offset:2px}
+button.on{background:var(--red);border-color:var(--red);color:#fff}
+button.fx.on{background:var(--blu);border-color:var(--blu);color:#fff}
+button.pfl.on{background:var(--yel);border-color:var(--yel);color:#111}
+button.pri{background:var(--ink);color:#111;border-color:var(--ink)}
+input[type=text],input[type=time],select{background:var(--pn2);border:1px solid var(--ln);border-radius:10px;min-height:44px;padding:8px 12px;font-size:16px;width:100%}
+input[type=range]{width:100%;accent-color:var(--ink);height:32px}
+h1{font-size:22px;margin:0;font-weight:900}
+h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:700}
+.pn{background:var(--pn);border:1px solid var(--ln);border-radius:14px;padding:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mut{color:var(--mut);font-size:13px}
+.num{font-variant-numeric:tabular-nums}
+.meter{height:10px;background:#0b0c0e;border-radius:5px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--grn) 0 70%,var(--yel) 70% 88%,var(--red) 88%)}
+.lab{display:grid;grid-template-columns:7em minmax(0,1fr) 3.8em;gap:8px;align-items:center;font-size:13px}
+.lab output{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.warn{background:#3a1d1d;border:1px solid #6b2a2a;border-radius:10px;padding:10px 12px;font-size:13px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#land{min-height:100vh;display:grid;place-items:center;padding:24px}
+#land .box{max-width:540px;display:grid;gap:16px}
+#land .lamp{width:120px;height:44px;border-radius:8px;background:var(--red);color:#fff;font-weight:900;display:grid;place-items:center;letter-spacing:.1em;box-shadow:0 0 30px #ff3b3088}
+</style>
+<section id="land" class="hide">
+  <div class="box">
+    <div class="lamp">ON AIR</div>
+    <h1>リモート生放送卓</h1>
+    <p>出演者はスマホでURLを開いてしゃべるだけ。スタジオ側のPCで、BGM・SE・エコー・カンペ・返し・録音をまとめて操作します。音声はPCとスマホを直接つないで送ります。</p>
+    <button class="pri" id="goStudio">スタジオ卓を開く（PC）</button>
+    <p class="mut">出演者は、スタジオ卓に出る招待URLかQRコードを開いてください。</p>
+    <div id="fileWarn" class="warn hide">ファイルを直接開いています。スマホのマイクはHTTPSのページでしか使えないので、このファイルをHTTPSのサイトに置いてから開いてください。</div>
+  </div>
+</section>
+
+<style>
+#studio{padding:12px max(2vw,10px) 40px;display:grid;gap:12px;max-width:1500px;margin:0 auto}
+.bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center}
+.clk{font-size:34px;font-weight:900;line-height:1}
+.clocks{display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.clocks .k{display:grid}.clocks .k span{font-size:11px;color:var(--mut)}.clocks .k b{font-size:24px;line-height:1.1}
+.clocks .k b.hot{color:var(--red)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);margin-right:6px}
+.dot.ok{background:var(--grn)}.dot.ng{background:var(--red)}
+#invite{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center}
+#qr{width:104px;height:104px;background:#fff;border-radius:8px;padding:5px}
+#qr svg{width:100%;height:100%;display:block}
+.code{font-size:26px;font-weight:900;letter-spacing:.15em}
+#invUrl{font-size:11px;word-break:break-all;color:var(--mut)}
+#strips{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.strip{display:grid;gap:8px;border-top:6px solid var(--ln);align-content:start}
+.strip.live{border-top-color:var(--red)}
+.strip .nm{font-size:18px;font-weight:900;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.tag{font-size:11px;padding:2px 8px;border-radius:99px;background:var(--pn2);color:var(--mut);white-space:nowrap}
+.tag.y{background:var(--yel);color:#111}.tag.r{background:var(--red);color:#fff}.tag.g{background:#1f4d2c;color:#bff5cd}
+.strip .air{font-size:17px;min-height:54px}
+.strip .lat{font-size:12px}.strip .lat.bad{color:var(--yel)}
+.strip details{border-top:1px solid var(--ln);padding-top:4px}
+.strip .sig{font-size:20px;font-weight:900;text-align:center;padding:6px;border-radius:8px;background:var(--yel);color:#111;animation:blink .6s 6}
+@keyframes blink{50%{opacity:.35}}
+.empty{border:2px dashed var(--ln);border-radius:14px;padding:24px;text-align:center;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+#bgmNow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;background:#0b0c0e;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+#bgmNow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bgmNow b{font-size:28px;line-height:1}#bgmNow b.hot{color:var(--red)}
+.prog{height:4px;background:var(--ln);border-radius:2px;grid-column:1/-1;overflow:hidden}.prog i{display:block;height:100%;background:var(--grn);width:0}
+.trk{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto auto;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--ln)}
+.trk .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.trk.play .t{color:var(--grn);font-weight:700}
+.trk button{min-height:40px;padding:4px 10px}
+#pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+#pads button{min-height:64px;font-size:13px;line-height:1.3;word-break:break-all;position:relative;padding:14px 6px 6px}
+#pads button small{position:absolute;top:3px;left:7px;color:var(--mut);font-size:11px}
+#pads button.hit{background:var(--yel);color:#111}
+#pads.del button{border-color:var(--red);color:var(--red)}
+#tb{min-height:68px;font-size:18px;width:100%}
+#cueSend{white-space:nowrap;flex:none}
+#tb.on{background:var(--yel);border-color:var(--yel);color:#111}
+.cues{display:flex;gap:6px;flex-wrap:wrap}
+.cues button{min-height:40px;padding:4px 10px;font-weight:400}
+#files a,#files button{font-size:13px}
+.fl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--ln);font-size:13px}
+.fl a{color:var(--blu);min-height:40px;display:inline-flex;align-items:center}
+details summary{cursor:pointer;color:var(--mut);font-size:13px;min-height:32px;display:flex;align-items:center}
+textarea{width:100%;background:var(--pn2);border:1px solid var(--ln);border-radius:10px;color:var(--ink);font:13px/1.4 monospace;padding:8px}
+#toasts{position:fixed;right:12px;bottom:12px;display:grid;gap:6px;z-index:9;max-width:min(360px,90vw)}
+#toasts div{background:var(--ink);color:#111;padding:10px 14px;border-radius:10px;font-weight:700;box-shadow:0 6px 20px #0008}
+#toasts div.r{background:var(--red);color:#fff}
+kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0 5px;font-size:12px}
+@media(max-width:760px){.bar{grid-template-columns:1fr}}
+</style>
+<section id="studio" class="hide">
+  <div class="bar">
+    <div>
+      <div class="clk num" id="clk">--:--:--</div>
+      <div class="mut"><span class="dot" id="sDot"></span><span id="sStat">準備中…</span></div>
+    </div>
+    <div class="pn clocks">
+      <div class="k"><span>本番経過</span><b class="num" id="elapsed">--:--</b></div>
+      <div class="k"><span>終了まで</span><b class="num" id="remain">--:--</b></div>
+      <div class="row"><button id="progBtn">本番スタート</button><label class="row mut" style="flex-wrap:nowrap">終了時刻<input type="time" id="endAt" style="width:8.5em"></label></div>
+    </div>
+    <div class="pn" id="invite">
+      <div id="qr"></div>
+      <div>
+        <div class="mut">ルームコード</div>
+        <div class="code" id="code">-----</div>
+        <div class="row" style="margin-top:4px"><button id="copyInv">招待URLをコピー</button><button id="newCode">コード変更</button></div>
+      </div>
+      <div id="invUrl" style="grid-column:1/-1"></div>
+    </div>
+  </div>
+
+  <div id="startPane" class="pn" style="text-align:center;padding:26px">
+    <p id="startMsg">ブラウザで音を鳴らす許可が要るので、最初に1回押してください。</p>
+    <button class="pri" id="startBtn" style="font-size:18px;padding:12px 28px">卓を起動する</button>
+  </div>
+
+  <div id="strips"></div>
+  <div class="row"><button id="addLocal">＋スタジオのマイクを卓に足す（こちら側で話す人）</button><select id="micSel" style="width:auto;max-width:320px"><option value="">既定のマイク</option></select></div>
+
+  <div class="grid2">
+    <div class="pn">
+      <h2>BGM</h2>
+      <div id="bgmNow"><span class="n mut" id="bgmName">停止中</span><b class="num" id="bgmRem"></b><div class="prog"><i id="bgmProg"></i></div></div>
+      <div class="row" style="margin-bottom:6px">
+        <button id="addBgm">曲を追加</button><input type="file" id="bgmFile" accept="audio/*" multiple class="hide">
+        <button id="bgmStop">フェードアウト <kbd>B</kbd></button>
+        <button id="duck">BGM下げ <kbd>D</kbd></button>
+      </div>
+      <div class="lab"><span>BGM音量</span><input type="range" id="bgmVol" min="0" max="1" step="0.01" value="0.5"><output id="bgmVolO"></output></div>
+      <div class="lab"><span>フェード</span><input type="range" id="fadeT" min="0" max="6" step="0.5" value="1.5"><output id="fadeTO"></output></div>
+      <div class="lab"><span>下げる量</span><input type="range" id="duckD" min="0.05" max="0.8" step="0.01" value="0.28"><output id="duckDO"></output></div>
+      <label class="row mut" style="margin:4px 0"><input type="checkbox" id="autoDuck" checked> しゃべっている間はBGMを自動で下げる</label>
+      <div id="trks"></div>
+    </div>
+
+    <div class="pn">
+      <h2>SE・ジングル <span class="mut"><kbd>1</kbd>〜<kbd>0</kbd> で再生、<kbd>Esc</kbd> で全部止める</span></h2>
+      <div class="row" style="margin-bottom:6px"><button id="addSe">SEを追加</button><input type="file" id="seFile" accept="audio/*" multiple class="hide"><button id="seStop">全部止める</button><button id="seDel">削除モード</button></div>
+      <div class="lab"><span>SE音量</span><input type="range" id="seVol" min="0" max="1.5" step="0.01" value="0.9"><output id="seVolO"></output></div>
+      <div id="pads"></div>
+      <p class="mut" style="margin:8px 0 0">追加した曲とSEはこのPCのブラウザに保存されるので、再読み込みしても消えません。</p>
+    </div>
+
+    <div class="pn">
+      <h2>エフェクト（かけるかどうかは出演者ごと）</h2>
+      <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.28"><output id="eTimeO"></output></div>
+      <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.45"><output id="eFbO"></output></div>
+      <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.6"><output id="eWetO"></output></div>
+      <div class="lab"><span>リバーブ量</span><input type="range" id="rWet" min="0" max="1.2" step="0.01" value="0.5"><output id="rWetO"></output></div>
+      <div class="lab"><span>リバーブ長さ</span><input type="range" id="rLen" min="0.5" max="6" step="0.5" value="2.5"><output id="rLenO"></output></div>
+      <div class="row" style="margin-top:6px"><button class="fx" id="allEcho">全員にエコー</button><button class="fx" id="allRev">全員にリバーブ</button></div>
+      <p class="mut" style="margin:8px 0 0">声の加工（電話・メガホン・ロボ）とEQは、各出演者の「詳細」から変えられます。</p>
+    </div>
+
+    <div class="pn">
+      <h2>トークバック・カンペ（出演者にだけ届く）</h2>
+      <div class="row" style="margin-bottom:6px"><span class="mut">送り先</span><select id="cueTo" style="width:auto"><option value="">全員</option></select></div>
+      <button id="tb">押している間トークバック <kbd>T</kbd></button>
+      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="text" id="cueTxt" placeholder="カンペ（Enterで送信）"><button id="cueSend">送る</button></div>
+      <div class="cues" style="margin-top:8px" id="cueQuick"></div>
+      <button id="cueClr" style="margin-top:8px">カンペを消す</button>
+    </div>
+
+    <div class="pn">
+      <h2>マスター・モニター</h2>
+      <div class="meter" style="height:16px;margin-bottom:8px"><i id="mMeter"></i></div>
+      <div class="lab"><span>マスター</span><input type="range" id="mVol" min="0" max="1.5" step="0.01" value="1"><output id="mVolO"></output></div>
+      <div class="lab"><span>返しの音量</span><input type="range" id="retVol" min="0" max="1.5" step="0.01" value="0.9"><output id="retVolO"></output></div>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>放送の出力先</span><select id="sink"><option value="">既定のスピーカー</option></select></div>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>モニター出力</span><select id="monSink"><option value="off">使わない</option></select></div>
+      <div class="lab"><span>モニター音量</span><input type="range" id="monVol" min="0" max="1.5" step="0.01" value="0.9"><output id="monVolO"></output></div>
+      <div class="row" style="margin-top:6px"><button id="devRefresh">機器の一覧を更新</button><span class="mut" id="monState"></span></div>
+      <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
+    </div>
+
+    <div class="pn">
+      <h2>録音（マルチトラック）</h2>
+      <div class="row"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー <kbd>M</kbd></button></div>
+      <input type="text" id="markTxt" placeholder="マーカーのメモ（空でもOK）" style="margin-top:8px">
+      <p class="mut" style="margin:8px 0">放送音・出演者ひとりずつの素の声を、別々のファイルで録ります。マーカーはAudacityのラベル形式（.txt）で書き出します。</p>
+      <label class="row mut"><input type="checkbox" id="bkOn" checked> 出演者のスマホ側でも高音質で録って送ってもらう（回線が乱れても、きれいな声が残ります）</label>
+      <div id="files" style="margin-top:8px"></div>
+    </div>
+
+    <div class="pn">
+      <h2>回線の設定</h2>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>新しい出演者</span><select id="jbDef"><option value="0">超低遅延（回線が良いとき）</option><option value="80">標準（おすすめ）</option><option value="200">安定（回線が悪いとき）</option></select></div>
+      <details style="margin-top:6px"><summary>TURNサーバー（4G/5Gでつながらないとき）</summary>
+        <textarea id="turn" rows="4" placeholder='{"urls":"turn:example.com:443?transport=tcp","username":"...","credential":"..."}'></textarea>
+      </details>
+      <details><summary>接続用サーバー（自分で立てた場合だけ）</summary>
+        <input type="text" id="srv" placeholder="例：wss://example.com:443/myapp（空欄で公開サーバー）">
+      </details>
+      <div class="row" style="margin-top:6px"><button id="netSave">保存して招待URLを更新</button><span class="mut" id="netMsg"></span></div>
+      <details style="margin-top:8px"><summary>キーボード操作の一覧</summary>
+        <p class="mut" style="margin:4px 0"><kbd>Shift</kbd>＋<kbd>1</kbd>〜<kbd>6</kbd> 出演者のON AIR切替／<kbd>1</kbd>〜<kbd>0</kbd> SE／<kbd>Esc</kbd> SE全停止／<kbd>B</kbd> BGMフェードアウト／<kbd>D</kbd> BGM下げ／<kbd>T</kbd> トークバック（押している間）／<kbd>M</kbd> マーカー</p>
+      </details>
+    </div>
+  </div>
+  <div id="toasts"></div>
+</section>
+
+<style>
+#talent{max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom));display:grid;gap:12px}
+#tally{border-radius:18px;padding:18px;text-align:center;background:var(--pn2);border:1px solid var(--ln)}
+#tally b{display:block;font-size:44px;font-weight:900;letter-spacing:.08em;line-height:1.1}
+#tally.live{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 40px #ff3b3077}
+#tally.live .mut{color:#fff}
+#tClock{display:flex;justify-content:space-between;align-items:baseline;padding:8px 14px}
+#tClock b{font-size:34px;line-height:1}#tClock b.hot{color:var(--red)}
+#tTb{background:var(--yel);color:#111;font-weight:900;text-align:center;border-radius:10px;padding:8px}
+#cue{min-height:90px;border-radius:14px;background:#fff;color:#111;padding:14px;font-size:28px;font-weight:900;line-height:1.25;display:grid;place-items:center;text-align:center;word-break:break-word}
+#cue:empty{display:none}
+#cough{min-height:80px;font-size:20px;width:100%}
+#cough.on{background:var(--yel);border-color:var(--yel);color:#111}
+.sigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.sigs button{min-height:56px}
+#tLat.bad{color:var(--yel)}
+</style>
+<section id="talent" class="hide">
+  <div id="tSetup" class="pn" style="display:grid;gap:12px">
+    <h1>出演者</h1>
+    <div><div class="mut">名前（スタジオの卓に出ます）</div><input type="text" id="tName" maxlength="16" placeholder="例：ひかる"></div>
+    <label class="row"><input type="checkbox" id="tEar" checked> イヤホンをつけている（有線がおすすめ）</label>
+    <label class="row"><input type="checkbox" id="tNs"> 周りがうるさいのでノイズを抑える</label>
+    <button id="tTest">マイクを確認する</button>
+    <div id="tTestBox" class="hide" style="display:grid;gap:8px">
+      <div class="meter" style="height:14px"><i id="tSetMeter"></i></div>
+      <select id="tMicSel"></select>
+      <span class="mut">しゃべるとメーターが動けばOKです。外付けマイクがあれば上で選べます。</span>
+    </div>
+    <button class="pri" id="tGo" style="min-height:56px;font-size:18px">スタジオにつなぐ</button>
+    <p class="mut" style="margin:0">つないでいる間は画面を消さず、このページを開いたままにしてください。Bluetoothイヤホンだと返しが0.2秒ほど遅れます。</p>
+    <div id="tWarn" class="warn hide"></div>
+  </div>
+  <div id="tLive" class="hide" style="display:grid;gap:12px">
+    <div id="tally"><b id="tallyT">待機中</b><span id="tallyS" class="mut">スタジオにつないでいます…</span></div>
+    <div id="tClock" class="pn hide"><span class="mut" id="tClockL">終了まで</span><b class="num" id="tClockV"></b></div>
+    <div id="tTb" class="hide">スタジオがトークバック中</div>
+    <div id="cue"></div>
+    <div class="sigs"><button data-s="ok">OK</button><button data-s="wait">ちょっと待って</button><button data-s="trouble">トラブル</button></div>
+    <div class="pn" style="display:grid;gap:10px">
+      <div class="mut">自分のマイク</div>
+      <div class="meter" style="height:14px"><i id="tMeter"></i></div>
+      <button id="cough">カフ（押すとマイクを切る）</button>
+      <div class="lab"><span>返しの音量</span><input type="range" id="tRet" min="0" max="1" step="0.01" value="1"><output id="tRetO"></output></div>
+      <div class="mut" id="tLat"></div>
+      <div class="mut" id="tBk"></div>
+      <button id="tBkSave" class="hide">このスマホの録音を保存（予備）</button>
+    </div>
+    <button id="tEnd">接続を終える</button>
+  </div>
+  <audio id="tRetEl" playsinline autoplay></audio>
+</section>
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script>
+// 同じフォルダにライブラリが無いとき（HTMLだけ置いた場合）はCDNから読む
+if(!window.Peer)document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"><\/script>');
+if(!window.qrcode)document.write('<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js"><\/script>');
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const P = new URLSearchParams(location.search);
+const PREFIX = 'rrbroadcast-';
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const b64e=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+const b64d=s=>JSON.parse(decodeURIComponent(escape(atob(s))));
+const mmss=s=>{s=Math.max(0,Math.floor(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
+const pad2=n=>String(n).padStart(2,'0');
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}`};
+const safeName=s=>String(s).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()||'audio';
+
+/* ---------- 共通：回線 ---------- */
+function iceServers(turn){
+  const s=[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
+  if(turn&&turn.urls) s.push(turn);
+  return s;
+}
+function parseSrv(str){
+  if(!str) return null;
+  try{const u=new URL(str);const sec=u.protocol==='wss:'||u.protocol==='https:';return{host:u.hostname,port:+(u.port||(sec?443:80)),path:u.pathname||'/',secure:sec}}catch(e){return null}
+}
+// このページを配っているサーバーが自前バックエンド（Cloudflare Worker）なら、接続用サーバーとTURNをそこから使う
+let bePromise=null;
+function backend(){
+  if(bePromise)return bePromise;
+  bePromise=(async()=>{
+    if(!/^https?:$/.test(location.protocol))return null;
+    try{
+      const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),5000);
+      const r=await fetch(location.origin+'/turn',{cache:'no-store',signal:ac.signal});clearTimeout(tm);
+      if(!r.ok)return null;const d=await r.json();return d&&d.rr?d:null;
+    }catch(e){return null}
+  })();
+  return bePromise;
+}
+function peerOpts(srvStr,turn,be){
+  const ice=be&&Array.isArray(be.iceServers)?be.iceServers.slice():iceServers(null);
+  if(turn&&turn.urls)ice.push(turn);
+  const o={config:{iceServers:ice},debug:0,pingInterval:20000};
+  const s=parseSrv(srvStr);
+  if(s)Object.assign(o,s);
+  else if(be){const sec=location.protocol==='https:';Object.assign(o,{host:location.hostname,port:+(location.port||(sec?443:80)),path:'/',secure:sec})}
+  return o;
+}
+const beLabel=be=>be?(be.turn?'自前サーバー・中継あり':'自前サーバー・中継なし'):'公開サーバー';
+// Opus：FEC有効・DTX無効・ビットレート高め・10ms単位を許可
+function sdpTransform(sdp){
+  const m=sdp.match(/a=rtpmap:(\d+) opus\/48000/i);if(!m)return sdp;
+  const pt=m[1];
+  return sdp.replace(new RegExp('a=fmtp:'+pt+' ([^\\r\\n]*)'),(x,p)=>{
+    const kv={};p.split(';').forEach(s=>{const [k,v]=s.trim().split('=');if(k)kv[k]=v});
+    Object.assign(kv,{minptime:'10',useinbandfec:'1',usedtx:'0',maxaveragebitrate:'128000'});
+    return 'a=fmtp:'+pt+' '+Object.entries(kv).map(([k,v])=>k+'='+v).join(';');
+  });
+}
+// 受信バッファの目標（ms）。0=超低遅延、大きいほど途切れにくい
+function setJB(pc,ms){
+  if(!pc)return;
+  const f=()=>{try{pc.getReceivers().forEach(r=>{try{r.jitterBufferTarget=ms}catch(e){}try{r.playoutDelayHint=ms/1000}catch(e){}})}catch(e){}};
+  f();setTimeout(f,800);setTimeout(f,3000);
+}
+async function netStats(pc,prev){
+  if(!pc)return null;
+  const st=await pc.getStats();let rtt=null,jb=0,lost=0,recv=0;
+  st.forEach(r=>{
+    if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded'&&r.currentRoundTripTime!=null)rtt=r.currentRoundTripTime*1000;
+    if(r.type==='inbound-rtp'&&r.kind==='audio'){
+      if(r.jitterBufferEmittedCount)jb=r.jitterBufferDelay/r.jitterBufferEmittedCount*1000;
+      lost=r.packetsLost||0;recv=r.packetsReceived||0;
+    }
+  });
+  if(rtt==null)return null;
+  const dl=prev?lost-prev.lost:0,dr=prev?recv-prev.recv:0;
+  const loss=dr+dl>0?Math.max(0,dl)/(dr+Math.max(0,dl))*100:0;
+  return{rtt,jb,oneWay:rtt/2+jb+20,loss,lost,recv};
+}
+const latText=l=>`約${Math.round(l.oneWay)}ms（往復${Math.round(l.rtt)}・バッファ${Math.round(l.jb)}・欠損${l.loss.toFixed(1)}%）`;
+const latBad=l=>l.loss>3||l.rtt>250;
+function rmsDb(an,buf){an.getFloatTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++)s+=buf[i]*buf[i];return 20*Math.log10(Math.sqrt(s/buf.length)+1e-9)}
+const pct=db=>Math.max(0,Math.min(100,(db+60)/60*100));
+function bindRange(id,fmt,fn){const r=$(id),o=$(id+'O');const saved=store.get('rr-r-'+id,null);if(saved!=null)r.value=saved;const u=()=>{o.textContent=fmt(+r.value);store.set('rr-r-'+id,r.value);fn&&fn(+r.value)};r.addEventListener('input',u);u();return r}
+const fmtPct=v=>Math.round(v*100)+'%',fmtSec=v=>v.toFixed(v<1?2:1)+'秒';
+function pickMime(){for(const m of['audio/webm;codecs=opus','audio/mp4','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return ''}
+const extOf=m=>/mp4/.test(m||'')?'m4a':'webm';
+
+/* ---------- 振り分け ---------- */
+if(P.get('room'))talentMain();
+else if(P.get('role')==='studio')studioMain();
+else{
+  $('land').classList.remove('hide');
+  if(location.protocol==='file:')$('fileWarn').classList.remove('hide');
+  $('goStudio').onclick=()=>{location.search='?role=studio'};
+}
+
+/* =========================================================
+   スタジオ（PC）
+   ========================================================= */
+function studioMain(){
+  $('studio').classList.remove('hide');
+  const newCodeStr=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<5;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
+  let code=store.get('rr-code','')||newCodeStr();
+  let turn=null;try{turn=JSON.parse(store.get('rr-turn','null'))}catch(e){}
+  let srv=P.get('s')||store.get('rr-srv','');
+  if(turn)$('turn').value=JSON.stringify(turn);
+  $('srv').value=srv;
+  $('jbDef').value=store.get('rr-jb','80');$('jbDef').onchange=()=>store.set('rr-jb',$('jbDef').value);
+  $('bkOn').checked=store.get('rr-bk','1')==='1';
+  let peer=null,ctx=null,idRetry=0;
+  const chans=new Map(),conns=new Map(),memo=new Map(),backups=new Map();
+
+  function toast(t,red){const d=document.createElement('div');d.textContent=t;if(red)d.className='r';$('toasts').appendChild(d);setTimeout(()=>d.remove(),4000)}
+  function setStat(t,ok){$('sStat').textContent=t;$('sDot').className='dot '+(ok===true?'ok':ok===false?'ng':'')}
+  function inviteUrl(){
+    let u=location.origin+location.pathname+'?room='+code;
+    if(turn)u+='&t='+encodeURIComponent(b64e(turn));
+    if(srv)u+='&s='+encodeURIComponent(srv);
+    return u;
+  }
+  function renderInvite(){
+    $('code').textContent=code;const u=inviteUrl();$('invUrl').textContent=u;
+    try{const q=qrcode(0,'M');q.addData(u);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true})}catch(e){$('qr').textContent=''}
+  }
+  let be=null;
+  async function openPeer(){
+    if(peer){try{peer.destroy()}catch(e){}peer=null}
+    store.set('rr-code',code);renderInvite();setStat('サーバーに接続中…');
+    be=await backend();
+    let p;try{p=new Peer(PREFIX+code,peerOpts(srv,turn,be))}catch(e){setStat('接続ライブラリを読み込めません',false);return}
+    peer=p;
+    p.on('open',()=>{idRetry=0;setStat(`受付中（ルーム ${code}・${beLabel(be)}）`,true)});
+    p.on('error',e=>{
+      if(e.type==='unavailable-id'){
+        // 再読み込み直後は前のIDがサーバーに残っていることがある。同じコードで粘る
+        idRetry++;setStat(`前の接続が残っています。同じコードで再試行中（${idRetry}）…`,false);
+        if(idRetry<20)setTimeout(()=>{if(peer===p)openPeer()},3000);
+        else setStat('このコードは他で使われています。「コード変更」を押してください',false);
+      }else if(e.type!=='peer-unavailable')setStat('回線エラー：'+e.type,false);
+    });
+    p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;setStat('サーバーから切れました（通話は続きます）。再接続中…',false);setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch(e){}},1500)});
+    p.on('connection',c=>{
+      c.on('open',()=>{conns.set(c.peer,c);send(c.peer,{t:'bkcfg',on:$('bkOn').checked});const ch=chans.get(c.peer);if(ch)sendState(ch);sendClock()});
+      c.on('data',d=>onTalentMsg(c.peer,c.metadata||{},d));
+      c.on('close',()=>{if(conns.get(c.peer)===c)conns.delete(c.peer)});
+    });
+    p.on('call',call=>{if(!ctx){call.close();return}addRemote(call)});
+  }
+  $('copyInv').onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl());toast('招待URLをコピーしました')}catch(e){toast('コピーできませんでした。URLを選択してコピーしてください',true)}};
+  $('newCode').onclick=()=>{if(chans.size&&!confirm('接続中の出演者は切れます。コードを変えますか？'))return;code=newCodeStr();idRetry=0;openPeer()};
+  $('netSave').onclick=()=>{
+    const v=$('turn').value.trim();
+    if(v){try{turn=JSON.parse(v)}catch(e){$('netMsg').textContent='TURNの書き方（JSON）が正しくありません';return}}else turn=null;
+    srv=$('srv').value.trim();
+    if(srv&&!parseSrv(srv)){$('netMsg').textContent='サーバーのURLが正しくありません';return}
+    store.set('rr-turn',JSON.stringify(turn));store.set('rr-srv',srv);
+    $('netMsg').textContent='保存しました。出演者には新しい招待URLを送り直してください';openPeer();
+  };
+  $('bkOn').onchange=()=>{store.set('rr-bk',$('bkOn').checked?'1':'0');conns.forEach((c,id)=>send(id,{t:'bkcfg',on:$('bkOn').checked}))};
+  renderInvite();openPeer();
+
+  /* ----- 音の回路 ----- */
+  let master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
+  const buf=new Float32Array(1024);
+  const g=(v=1)=>{const n=ctx.createGain();n.gain.value=v;return n};
+  function makeIR(sec){
+    const len=Math.floor(ctx.sampleRate*sec),b=ctx.createBuffer(2,len,ctx.sampleRate);
+    for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3)}
+    return b;
+  }
+  function buildGraph(){
+    ctx=new AudioContext({latencyHint:'interactive'});
+    master=g(1);limiter=ctx.createDynamicsCompressor();
+    limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;
+    mAn=ctx.createAnalyser();mAn.fftSize=1024;recDest=ctx.createMediaStreamDestination();
+    master.connect(limiter);limiter.connect(ctx.destination);limiter.connect(mAn);limiter.connect(recDest);
+    bgmBus=g(0.5);bgmDuck=g(1);bgmBus.connect(bgmDuck);bgmDuck.connect(master);
+    seBus=g(0.9);seBus.connect(master);
+    echoIn=g(1);echoDelay=ctx.createDelay(1.5);echoFb=g(0.45);echoOut=g(0.6);
+    const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5000;
+    echoIn.connect(echoDelay);echoDelay.connect(lp);lp.connect(echoFb);echoFb.connect(echoDelay);echoDelay.connect(echoOut);echoOut.connect(master);
+    revIn=g(1);conv=ctx.createConvolver();conv.buffer=makeIR(2.5);revOut=g(0.5);revIn.connect(conv);conv.connect(revOut);revOut.connect(master);
+    tbBus=g(0);
+    voiceAn=ctx.createAnalyser();voiceAn.fftSize=1024;
+    // モニター（スタッフ用）：放送音 or PFL
+    pflBus=g(1);pgmTap=g(1);monGain=g(0.9);monDest=ctx.createMediaStreamDestination();
+    limiter.connect(pgmTap);pgmTap.connect(monGain);pflBus.connect(monGain);monGain.connect(monDest);
+    monEl=new Audio();monEl.srcObject=monDest.stream;
+  }
+  async function listDevices(){
+    try{
+      const ds=await navigator.mediaDevices.enumerateDevices();
+      const fill=(sel,kind,keep)=>{const v=sel.value;sel.length=keep;ds.filter(d=>d.kind===kind&&d.deviceId!=='default'&&d.deviceId!=='communications').forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||(kind==='audioinput'?'マイク':'出力')+(i+1);sel.appendChild(o)});sel.value=[...sel.options].some(o=>o.value===v)?v:sel.options[0].value};
+      fill($('sink'),'audiooutput',1);fill($('monSink'),'audiooutput',1);fill($('micSel'),'audioinput',1);
+    }catch(e){}
+  }
+  $('devRefresh').onclick=async()=>{try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop())}catch(e){}listDevices()};
+  $('sink').onchange=async()=>{try{await ctx.setSinkId($('sink').value);toast('放送の出力先を変えました')}catch(e){toast('このブラウザでは出力先を変えられません（Chromeを使ってください）',true)}};
+  $('monSink').onchange=async()=>{
+    const v=$('monSink').value;
+    if(v==='off'){monEl.pause();$('monState').textContent='';return}
+    try{await monEl.setSinkId(v);await monEl.play();$('monState').textContent='モニター出力中'}catch(e){toast('モニター出力を開けませんでした',true)}
+  };
+  $('startBtn').onclick=async()=>{
+    buildGraph();await ctx.resume();
+    $('startPane').classList.add('hide');
+    bindRange('bgmVol',fmtPct,v=>bgmBus.gain.setTargetAtTime(v,ctx.currentTime,0.03));
+    bindRange('seVol',fmtPct,v=>seBus.gain.value=v);
+    bindRange('fadeT',v=>v.toFixed(1)+'秒');
+    bindRange('duckD',fmtPct);
+    bindRange('eTime',fmtSec,v=>echoDelay.delayTime.setTargetAtTime(v,ctx.currentTime,0.05));
+    bindRange('eFb',fmtPct,v=>echoFb.gain.value=v);
+    bindRange('eWet',fmtPct,v=>echoOut.gain.value=v);
+    bindRange('rWet',fmtPct,v=>revOut.gain.value=v);
+    bindRange('rLen',v=>v.toFixed(1)+'秒',v=>{conv.buffer=makeIR(v)});
+    bindRange('mVol',fmtPct,v=>master.gain.setTargetAtTime(v,ctx.currentTime,0.02));
+    bindRange('retVol',fmtPct,v=>chans.forEach(c=>c.retOut&&(c.retOut.gain.value=v)));
+    bindRange('monVol',fmtPct,v=>monGain.gain.value=v);
+    if(!ctx.setSinkId)$('sink').disabled=true;
+    listDevices();loadLibrary();renderStrips();renderFiles();
+    requestAnimationFrame(loop);setInterval(stats,1000);
+  };
+  renderStrips();
+
+  /* ----- チャンネル（出演者・スタジオマイク共通） ----- */
+  function makeChannel(o){
+    const ch=Object.assign({sig:null,bat:null,lat:null,prev:null,open:false},o);
+    ch.state={on:false,vol:1,echo:$('allEcho').classList.contains('on'),rev:$('allRev').classList.contains('on'),voice:'none',lo:0,hi:0,jb:+$('jbDef').value,pfl:false,cough:false};
+    const m=ch.cid&&memo.get(ch.cid);
+    if(m){Object.assign(ch.state,m,{pfl:false,cough:false});ch.name=o.name||m.name}
+    ch.hpf=ctx.createBiquadFilter();ch.hpf.type='highpass';ch.hpf.frequency.value=90;
+    ch.lo=ctx.createBiquadFilter();ch.lo.type='lowshelf';ch.lo.frequency.value=180;
+    ch.hi=ctx.createBiquadFilter();ch.hi.type='highshelf';ch.hi.frequency.value=5000;
+    ch.comp=ctx.createDynamicsCompressor();ch.comp.threshold.value=-24;ch.comp.ratio.value=3;ch.comp.attack.value=0.005;ch.comp.release.value=0.2;
+    ch.hpf.connect(ch.lo);ch.lo.connect(ch.hi);ch.hi.connect(ch.comp);
+    ch.fader=g(1);
+    // 声の加工：なし／電話／メガホン／ロボ
+    ch.v={none:g(1),tel:g(0),mega:g(0),robo:g(0)};
+    ch.comp.connect(ch.v.none);
+    const bp=(a,b)=>{const h=ctx.createBiquadFilter();h.type='highpass';h.frequency.value=a;const l=ctx.createBiquadFilter();l.type='lowpass';l.frequency.value=b;h.connect(l);return[h,l]};
+    let [h1,l1]=bp(400,3200);ch.comp.connect(h1);l1.connect(ch.v.tel);
+    let [h2,l2]=bp(700,4200);const ws=ctx.createWaveShaper();const cv=new Float32Array(1024);for(let i=0;i<1024;i++){const x=i/511.5-1;cv[i]=Math.tanh(4*x)}ws.curve=cv;ch.comp.connect(h2);l2.connect(ws);ws.connect(ch.v.mega);
+    const ring=g(0);const osc=ctx.createOscillator();osc.frequency.value=55;osc.connect(ring.gain);osc.start();ch.comp.connect(ring);ring.connect(ch.v.robo);ch.osc=osc;
+    Object.values(ch.v).forEach(n=>n.connect(ch.fader));
+    ch.on=g(0);ch.sendE=g(0);ch.sendR=g(0);ch.pfl=g(0);
+    ch.an=ctx.createAnalyser();ch.an.fftSize=1024;ch.recDest=ctx.createMediaStreamDestination();
+    ch.fader.connect(ch.on);ch.fader.connect(ch.an);ch.fader.connect(ch.pfl);ch.fader.connect(ch.recDest);ch.pfl.connect(pflBus);
+    ch.on.connect(master);ch.on.connect(ch.sendE);ch.on.connect(ch.sendR);ch.on.connect(voiceAn);
+    ch.sendE.connect(echoIn);ch.sendR.connect(revIn);
+    if(!ch.local){
+      // 返し（マイナスワン）：自分の声以外ぜんぶ
+      ch.ret=g(1);ch.retOut=g(+$('retVol').value);ch.dest=ctx.createMediaStreamDestination();ch.tbIn=g(1);
+      ch.retLim=ctx.createDynamicsCompressor();ch.retLim.threshold.value=-6;ch.retLim.knee.value=0;ch.retLim.ratio.value=20;ch.retLim.attack.value=0.002;ch.retLim.release.value=0.1;
+      ch.ret.connect(ch.retOut);ch.retOut.connect(ch.retLim);ch.retLim.connect(ch.dest);
+      bgmDuck.connect(ch.ret);seBus.connect(ch.ret);echoOut.connect(ch.ret);revOut.connect(ch.ret);tbBus.connect(ch.tbIn);ch.tbIn.connect(ch.ret);
+    }
+    chans.forEach(x=>{if(x.ret)ch.on.connect(x.ret);if(ch.ret)x.on.connect(ch.ret)});
+    chans.set(ch.id,ch);
+    applyState(ch);
+    if(recSess)startChanRec(ch);
+    renderStrips();renderCueTo();
+    return ch;
+  }
+  function applyState(ch){
+    const t=ctx.currentTime,s=ch.state;
+    ch.on.gain.setTargetAtTime(s.on?1:0,t,0.015);
+    ch.fader.gain.setTargetAtTime(s.vol,t,0.02);
+    ch.sendE.gain.setTargetAtTime(s.echo?1:0,t,0.01);
+    ch.sendR.gain.setTargetAtTime(s.rev?1:0,t,0.01);
+    ch.pfl.gain.value=s.pfl?1:0;
+    ch.lo.gain.value=s.lo;ch.hi.gain.value=s.hi;
+    Object.entries(ch.v).forEach(([k,n])=>n.gain.setTargetAtTime(k===s.voice?1:0,t,0.01));
+    if(ch.call){setJB(ch.call.peerConnection,s.jb);send(ch.id,{t:'jb',ms:s.jb})}
+    if(ch.cid)memo.set(ch.cid,Object.assign({name:ch.name},s));
+    updateMonitor();
+  }
+  function addRemote(call){
+    const md=call.metadata||{},cid=String(md.cid||call.peer),name=String(md.name||'出演者').slice(0,16);
+    // 同じ人の古い接続が残っていたら片付ける（再接続）
+    chans.forEach(x=>{if(x.cid===cid&&x.id!==call.peer)removeChannel(x.id,true)});
+    if(chans.has(call.peer))removeChannel(call.peer,true);
+    const back=memo.has(cid);
+    const ch=makeChannel({id:call.peer,cid,name,call});
+    call.answer(ch.dest.stream,{sdpTransform});
+    call.on('stream',s=>{
+      if(ch.src)return;
+      // Chromeはリモート音声をaudio要素につながないとWeb Audioに流れない
+      ch.el=new Audio();ch.el.muted=true;ch.el.srcObject=s;ch.el.play().catch(()=>{});
+      ch.src=ctx.createMediaStreamSource(s);ch.src.connect(ch.hpf);
+      setJB(call.peerConnection,ch.state.jb);renderStrips();
+    });
+    call.on('close',()=>removeChannel(ch.id));
+    call.on('error',()=>removeChannel(ch.id));
+    const pc=call.peerConnection;
+    if(pc)pc.addEventListener('connectionstatechange',()=>{if(pc.connectionState==='failed')removeChannel(ch.id)});
+    toast(back?`${name}さんが再接続しました（設定を引き継ぎ）`:`${name}さんが接続しました`);
+  }
+  let localN=0;
+  $('addLocal').onclick=async()=>{
+    if(!ctx){toast('先に「卓を起動する」を押してください',true);return}
+    try{
+      const id=$('micSel').value;
+      const s=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+      localN++;const ch=makeChannel({id:'local'+localN,cid:'local'+localN,name:'スタジオ'+(localN>1?localN:''),local:true});
+      ch.stream=s;ch.src=ctx.createMediaStreamSource(s);ch.src.connect(ch.hpf);renderStrips();listDevices();
+    }catch(e){toast('マイクを使えませんでした',true)}
+  };
+  function removeChannel(id,quiet){
+    const ch=chans.get(id);if(!ch)return;chans.delete(id);
+    try{ch.on.disconnect();ch.fader.disconnect();ch.osc.stop();ch.src&&ch.src.disconnect()}catch(e){}
+    if(ch.ret){try{ch.ret.disconnect()}catch(e){}chans.forEach(x=>{try{x.on.disconnect(ch.ret)}catch(e){}});try{tbBus.disconnect(ch.tbIn)}catch(e){}}
+    try{ch.call&&ch.call.close()}catch(e){}
+    if(ch.el)ch.el.srcObject=null;
+    if(ch.stream)ch.stream.getTracks().forEach(t=>t.stop());
+    if(ch.rec&&ch.rec.mr.state!=='inactive')ch.rec.mr.stop();
+    if(!quiet&&!ch.local)toast(`${ch.name}さんの接続が切れました（自動で再接続を待ちます）`,true);
+    renderStrips();renderCueTo();updateMonitor();
+  }
+  function send(id,msg){const c=conns.get(id);if(c&&c.open)try{c.send(msg)}catch(e){}}
+  function sendAll(msg){conns.forEach((c,id)=>send(id,msg))}
+  function sendState(ch){send(ch.id,{t:'tally',on:ch.state.on});send(ch.id,{t:'jb',ms:ch.state.jb})}
+  const SIG={ok:'OK',wait:'ちょっと待って',trouble:'トラブル'};
+  function onTalentMsg(id,md,d){
+    if(!d||typeof d!=='object')return;
+    if(d.t==='bk'){
+      const cid=String(d.cid||md.cid||id),key=cid+'/'+String(d.ss||'');let b=backups.get(key);
+      if(!b){const n=[...backups.values()].filter(x=>x.cid===cid).length;b={cid,name:String(md.name||'出演者').slice(0,16)+(n?`（その${n+1}）`:''),mime:String(d.mime||''),parts:[],bytes:0};backups.set(key,b)}
+      if(d.buf&&typeof d.seq==='number'){if(!b.parts[d.seq]){b.parts[d.seq]=d.buf;b.bytes+=d.buf.byteLength||0}}
+      renderFilesSoon();return;
+    }
+    const ch=chans.get(id);if(!ch)return;
+    if(d.t==='cough'){ch.state.cough=!!d.on;renderStrips()}
+    else if(d.t==='sig'&&SIG[d.k]){ch.sig={k:d.k,until:Date.now()+8000};toast(`${ch.name}：${SIG[d.k]}`,d.k==='trouble');renderStrips();setTimeout(renderStrips,8100)}
+    else if(d.t==='bat'){ch.bat={lv:+d.lv,charging:!!d.charging};renderStrips()}
+  }
+  function setOn(ch,v){ch.state.on=v;applyState(ch);sendState(ch);renderStrips()}
+  function updateMonitor(){
+    if(!ctx)return;
+    const any=[...chans.values()].some(c=>c.state.pfl)||!!preview;
+    pgmTap.gain.setTargetAtTime(any?0:1,ctx.currentTime,0.01);
+  }
+  function renderStrips(){
+    const box=$('strips');
+    if(!chans.size){box.innerHTML='<div class="empty">出演者の接続待ち…<br><span class="mut">招待URLをスマホで開いてもらうと、ここに出演者のチャンネルが並びます</span></div>';return}
+    box.innerHTML='';let n=0;
+    chans.forEach(ch=>{
+      n++;const s=ch.state,el=document.createElement('div');el.className='pn strip'+(s.on?' live':'');
+      const tags=[];
+      if(ch.local)tags.push(['ローカル','g']);else tags.push([ch.src?'接続中':'つないでいます','']);
+      if(s.cough)tags.push(['カフ中','y']);
+      if(s.pfl)tags.push(['PFL','y']);
+      if(ch.bat)tags.push([`電池${Math.round(ch.bat.lv*100)}%${ch.bat.charging?'⚡':''}`,ch.bat.lv<0.2&&!ch.bat.charging?'r':'']);
+      el.innerHTML=`<div class="nm"><span class="n"></span><span class="tags">${tags.map(([t,c])=>`<span class="tag ${c}">${t}</span>`).join('')}</span></div>
+        ${ch.sig&&ch.sig.until>Date.now()?`<div class="sig">${SIG[ch.sig.k]}</div>`:''}
+        <div class="meter"><i></i></div>
+        <button class="air${s.on?' on':''}">${s.on?'ON AIR':'OFF（押すとON AIR）'}${n<=6?` <kbd>⇧${n}</kbd>`:''}</button>
+        <div class="lab"><span>音量</span><input type="range" class="vol" min="0" max="2" step="0.01"><output></output></div>
+        <div class="row"><button class="fx e${s.echo?' on':''}">エコー</button><button class="fx r${s.rev?' on':''}">リバーブ</button><button class="pfl p${s.pfl?' on':''}">PFL</button></div>
+        <details${ch.open?' open':''}><summary>詳細（声の加工・EQ・回線）</summary>
+          <div style="display:grid;gap:6px;margin-top:6px">
+            <input type="text" class="rn" maxlength="16" placeholder="表示名">
+            <select class="vc"><option value="none">声の加工なし</option><option value="tel">電話の声</option><option value="mega">メガホン</option><option value="robo">ロボ声</option></select>
+            <div class="lab"><span>低音</span><input type="range" class="lo" min="-12" max="12" step="1"><output></output></div>
+            <div class="lab"><span>高音</span><input type="range" class="hi" min="-12" max="12" step="1"><output></output></div>
+            ${ch.local?'':`<select class="jb"><option value="0">超低遅延</option><option value="80">標準</option><option value="200">安定（途切れにくい）</option></select>`}
+            <button class="x">${ch.local?'外す':'切断する'}</button>
+          </div>
+        </details>
+        <div class="mut lat num">${ch.local?'このPCのマイク':'遅延を測っています…'}</div>`;
+      el.querySelector('.n').textContent=ch.name;
+      const q=c=>el.querySelector(c);
+      const vol=q('.vol');vol.value=s.vol;vol.nextElementSibling.textContent=fmtPct(s.vol);
+      vol.oninput=()=>{s.vol=+vol.value;vol.nextElementSibling.textContent=fmtPct(s.vol);applyState(ch)};
+      q('.air').onclick=()=>setOn(ch,!s.on);
+      q('.e').onclick=()=>{s.echo=!s.echo;applyState(ch);renderStrips()};
+      q('.r').onclick=()=>{s.rev=!s.rev;applyState(ch);renderStrips()};
+      q('.p').onclick=()=>{s.pfl=!s.pfl;applyState(ch);renderStrips();if(s.pfl&&$('monSink').value==='off')toast('PFLを聞くには「モニター出力」を選んでください')};
+      q('details').ontoggle=e=>{ch.open=e.target.open};
+      const rn=q('.rn');rn.value=ch.name;rn.onchange=()=>{ch.name=rn.value.trim().slice(0,16)||ch.name;applyState(ch);renderStrips();renderCueTo()};
+      const vc=q('.vc');vc.value=s.voice;vc.onchange=()=>{s.voice=vc.value;applyState(ch)};
+      ['lo','hi'].forEach(k=>{const r=q('.'+k);r.value=s[k];const o=r.nextElementSibling;o.textContent=(s[k]>0?'+':'')+s[k]+'dB';r.oninput=()=>{s[k]=+r.value;o.textContent=(s[k]>0?'+':'')+s[k]+'dB';applyState(ch)}});
+      if(!ch.local){const jb=q('.jb');jb.value=String(s.jb);jb.onchange=()=>{s.jb=+jb.value;applyState(ch)}}
+      q('.x').onclick=()=>{if(!ch.local)send(ch.id,{t:'kick'});memo.delete(ch.cid);removeChannel(ch.id,true)};
+      ch.meterEl=q('.meter i');ch.latEl=q('.lat');
+      if(ch.lat)showLat(ch);
+      box.appendChild(el);
+    });
+  }
+  function showLat(ch){
+    const l=ch.lat;if(!ch.latEl||!l)return;
+    ch.latEl.textContent='届くまで'+latText(l);ch.latEl.classList.toggle('bad',latBad(l));
+  }
+  async function stats(){
+    for(const ch of chans.values()){
+      if(!ch.call)continue;
+      try{const l=await netStats(ch.call.peerConnection,ch.prev);if(l){ch.prev=l;ch.lat=l;showLat(ch)}}catch(e){}
+    }
+    sendClock();
+  }
+  $('allEcho').onclick=()=>{const b=$('allEcho'),v=!b.classList.contains('on');b.classList.toggle('on',v);chans.forEach(ch=>{ch.state.echo=v;applyState(ch)});renderStrips()};
+  $('allRev').onclick=()=>{const b=$('allRev'),v=!b.classList.contains('on');b.classList.toggle('on',v);chans.forEach(ch=>{ch.state.rev=v;applyState(ch)});renderStrips()};
+
+  /* ----- 音源の保存（IndexedDB） ----- */
+  const idb={
+    db:null,
+    open(){if(this.db)return Promise.resolve(this.db);return new Promise((res,rej)=>{let r;try{r=indexedDB.open('rr-radio',1)}catch(e){rej(e);return}r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});r.onsuccess=()=>{this.db=r.result;res(r.result)};r.onerror=()=>rej(r.error)})},
+    async all(){try{const db=await this.open();return await new Promise(res=>{const q=db.transaction('files').objectStore('files').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>res([])})}catch(e){return[]}},
+    async put(o){try{const db=await this.open();db.transaction('files','readwrite').objectStore('files').put(o)}catch(e){}},
+    async del(id){try{const db=await this.open();db.transaction('files','readwrite').objectStore('files').delete(id)}catch(e){}}
+  };
+  const tracks=[],pads=[];
+  async function loadLibrary(){
+    const all=(await idb.all()).sort((a,b)=>a.ord-b.ord);
+    for(const o of all){
+      try{const b=await ctx.decodeAudioData(await o.blob.arrayBuffer());const it=Object.assign({},o,{buf:b});(o.kind==='bgm'?tracks:pads).push(it)}catch(e){}
+    }
+    renderTracks();renderPads();
+    if(all.length)toast(`保存してあった曲・SEを${all.length}件読み込みました`);
+  }
+  async function addFiles(files,kind){
+    if(!ctx){toast('先に「卓を起動する」を押してください',true);return}
+    for(const f of files){
+      try{
+        const b=await ctx.decodeAudioData(await f.arrayBuffer());
+        const o={id:kind+Date.now()+Math.random().toString(36).slice(2,6),kind,name:f.name.replace(/\.[^.]+$/,''),blob:f,loop:kind==='bgm',ord:Date.now()};
+        idb.put(o);(kind==='bgm'?tracks:pads).push(Object.assign({},o,{buf:b}));
+      }catch(e){toast(`${f.name} は読み込めませんでした`,true)}
+    }
+    kind==='bgm'?renderTracks():renderPads();
+  }
+
+  /* ----- BGM ----- */
+  let cur=null,preview=null,manualDuck=false,duckHold=0;
+  $('addBgm').onclick=()=>$('bgmFile').click();
+  $('bgmFile').onchange=e=>{addFiles([...e.target.files],'bgm');e.target.value=''};
+  const fmtLen=s=>mmss(s);
+  function renderTracks(){
+    const box=$('trks');
+    if(!tracks.length){box.innerHTML='<p class="mut">まだ曲がありません。ファイル（mp3・wavなど）を追加してください。</p>';return}
+    box.innerHTML='';
+    tracks.forEach((t,i)=>{
+      const el=document.createElement('div');el.className='trk'+(cur&&cur.t===t?' play':'');
+      el.innerHTML=`<button class="p">${cur&&cur.t===t?'■':'▶'}</button><span class="t"></span><button class="pv pfl${preview&&preview.t===t?' on':''}">試聴</button><button class="l fx${t.loop?' on':''}">ループ</button><button class="d" aria-label="削除">×</button>`;
+      el.querySelector('.t').textContent=t.name+'（'+fmtLen(t.buf.duration)+'）';
+      el.querySelector('.p').onclick=()=>{cur&&cur.t===t?stopBgm():playBgm(t)};
+      el.querySelector('.pv').onclick=()=>togglePreview(t);
+      el.querySelector('.l').onclick=()=>{t.loop=!t.loop;if(cur&&cur.t===t)cur.src.loop=t.loop;idb.put(dbObj(t));renderTracks()};
+      el.querySelector('.d').onclick=()=>{if(cur&&cur.t===t)stopBgm();tracks.splice(i,1);idb.del(t.id);renderTracks()};
+      box.appendChild(el);
+    });
+  }
+  const dbObj=t=>({id:t.id,kind:t.kind,name:t.name,blob:t.blob,loop:t.loop,ord:t.ord});
+  function playBgm(t){
+    const fade=+$('fadeT').value;stopBgm(true);
+    const src=ctx.createBufferSource(),gg=g(0);src.buffer=t.buf;src.loop=t.loop;src.connect(gg);gg.connect(bgmBus);
+    const now=ctx.currentTime;gg.gain.setValueAtTime(fade?0:1,now);if(fade)gg.gain.linearRampToValueAtTime(1,now+fade);
+    src.start();cur={t,src,g:gg,t0:now};
+    src.onended=()=>{if(cur&&cur.src===src){cur=null;renderTracks()}};
+    renderTracks();
+  }
+  function stopBgm(keep){
+    if(!cur)return;const fade=+$('fadeT').value,c=cur,now=ctx.currentTime;cur=null;
+    c.g.gain.cancelScheduledValues(now);c.g.gain.setValueAtTime(c.g.gain.value,now);c.g.gain.linearRampToValueAtTime(0,now+fade+0.01);
+    try{c.src.stop(now+fade+0.05)}catch(e){}
+    if(!keep)renderTracks();
+  }
+  function togglePreview(t){
+    if(preview){try{preview.src.stop()}catch(e){}const same=preview.t===t;preview=null;updateMonitor();renderTracks();if(same)return}
+    const s=ctx.createBufferSource();s.buffer=t.buf;s.connect(pflBus);s.start();preview={t,src:s};
+    s.onended=()=>{if(preview&&preview.src===s){preview=null;updateMonitor();renderTracks()}};
+    if($('monSink').value==='off')toast('試聴を聞くには「モニター出力」を選んでください');
+    updateMonitor();renderTracks();
+  }
+  $('bgmStop').onclick=()=>stopBgm();
+  $('duck').onclick=()=>{manualDuck=!manualDuck;$('duck').classList.toggle('on',manualDuck)};
+
+  /* ----- SE ----- */
+  const seLive=new Set();let seDelMode=false;
+  $('addSe').onclick=()=>$('seFile').click();
+  $('seFile').onchange=e=>{addFiles([...e.target.files],'se');e.target.value=''};
+  $('seDel').onclick=()=>{seDelMode=!seDelMode;$('seDel').classList.toggle('on',seDelMode);$('pads').classList.toggle('del',seDelMode)};
+  $('seStop').onclick=stopSe;
+  function renderPads(){
+    const box=$('pads');box.innerHTML='';
+    if(!pads.length){box.innerHTML='<p class="mut" style="grid-column:1/-1">まだSEがありません。</p>';return}
+    pads.forEach((p,i)=>{
+      const b=document.createElement('button');b.innerHTML=(i<10?`<small>${(i+1)%10}</small>`:'')+'<span></span>';b.querySelector('span').textContent=p.name;
+      b.onclick=()=>{if(seDelMode){pads.splice(i,1);idb.del(p.id);renderPads()}else playSe(i)};p.el=b;box.appendChild(b);
+    });
+  }
+  function playSe(i){
+    const p=pads[i];if(!p||!ctx)return;const s=ctx.createBufferSource();s.buffer=p.buf;s.connect(seBus);s.start();seLive.add(s);s.onended=()=>seLive.delete(s);
+    if(p.el){p.el.classList.add('hit');setTimeout(()=>p.el.classList.remove('hit'),Math.min(700,p.buf.duration*1000))}
+  }
+  function stopSe(){seLive.forEach(s=>{try{s.stop()}catch(e){}});seLive.clear()}
+
+  /* ----- トークバック ----- */
+  let tbSrc=null,tbIsOn=false;
+  async function tbOn(){
+    if(!ctx||tbIsOn)return;tbIsOn=true;
+    if(!tbSrc){try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});tbSrc=ctx.createMediaStreamSource(s);tbSrc.connect(tbBus);listDevices()}catch(e){toast('トークバック用のマイクが使えません',true);tbIsOn=false;return}}
+    applyTbTarget();tbBus.gain.setTargetAtTime(1.2,ctx.currentTime,0.01);$('tb').classList.add('on');
+    tbTargets().forEach(ch=>send(ch.id,{t:'tb',on:true}));
+  }
+  function tbOff(){if(!ctx||!tbIsOn)return;tbIsOn=false;tbBus.gain.setTargetAtTime(0,ctx.currentTime,0.02);$('tb').classList.remove('on');chans.forEach(ch=>send(ch.id,{t:'tb',on:false}))}
+  const tbTargets=()=>{const to=$('cueTo').value;return[...chans.values()].filter(ch=>!ch.local&&(!to||to===ch.id))};
+  function applyTbTarget(){const ts=new Set(tbTargets());chans.forEach(ch=>{if(ch.tbIn)ch.tbIn.gain.value=ts.has(ch)?1:0})}
+  $('tb').addEventListener('pointerdown',e=>{e.preventDefault();tbOn()});
+  ['pointerup','pointerleave','pointercancel'].forEach(t=>$('tb').addEventListener(t,tbOff));
+  $('cueTo').onchange=()=>{if(tbIsOn)applyTbTarget()};
+
+  /* ----- カンペ ----- */
+  ['あと1分','あと30秒','巻いてください','伸ばしてください','CMいきます','次のコーナーへ','OK！'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>sendCue(t);$('cueQuick').appendChild(b)});
+  function sendCue(text){tbTargets().forEach(ch=>send(ch.id,{t:'cue',text}));if(text)toast('カンペ送信：'+text)}
+  $('cueSend').onclick=()=>{const v=$('cueTxt').value.trim();if(v){sendCue(v);$('cueTxt').value=''}};
+  $('cueTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('cueSend').click()}});
+  $('cueClr').onclick=()=>sendCue('');
+  function renderCueTo(){const sel=$('cueTo'),v=sel.value;sel.length=1;chans.forEach(ch=>{if(ch.local)return;const o=document.createElement('option');o.value=ch.id;o.textContent=ch.name;sel.appendChild(o)});sel.value=chans.has(v)?v:''}
+
+  /* ----- 番組時計 ----- */
+  let progStart=+store.get('rr-pstart','0')||null;
+  $('endAt').value=store.get('rr-end','');
+  $('endAt').onchange=()=>{store.set('rr-end',$('endAt').value);sendClock()};
+  const endEpoch=()=>{const v=$('endAt').value;if(!v)return null;const [h,m]=v.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<Date.now()-6*3600e3)d.setDate(d.getDate()+1);return d.getTime()};
+  function renderProgBtn(){$('progBtn').textContent=progStart?'本番ストップ':'本番スタート';$('progBtn').classList.toggle('on',!!progStart)}
+  $('progBtn').onclick=()=>{progStart=progStart?null:Date.now();store.set('rr-pstart',progStart||'0');renderProgBtn();sendClock()};
+  renderProgBtn();
+  function sendClock(){sendAll({t:'clock',now:Date.now(),start:progStart,end:endEpoch()})}
+  setInterval(()=>{
+    const d=new Date();$('clk').textContent=`${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    $('elapsed').textContent=progStart?mmss((Date.now()-progStart)/1000):'--:--';
+    const e=endEpoch();const r=e?(e-Date.now())/1000:null;
+    $('remain').textContent=r==null?'--:--':(r<0?'-':'')+mmss(Math.abs(r));$('remain').classList.toggle('hot',r!=null&&r<60);
+  },250);
+
+  /* ----- 録音 ----- */
+  let recSess=null;const finished=[];
+  const recOpts=()=>{const m=pickMime();return m?{mimeType:m,audioBitsPerSecond:192000}:{}};
+  function addRec(label,stream){
+    const mr=new MediaRecorder(stream,recOpts()),r={label,mr,chunks:[],off:(Date.now()-recSess.start)/1000,st:recSess.st};
+    mr.ondataavailable=e=>{if(e.data.size)r.chunks.push(e.data)};
+    mr.onstop=()=>{const lb=r.off>1?`${label}_${mmss(r.off).replace(/:/g,'m')}s開始`:label;finished.unshift({name:`${r.st}_${safeName(lb)}.${extOf(mr.mimeType)}`,blob:new Blob(r.chunks,{type:mr.mimeType||'audio/webm'})});renderFiles()};
+    mr.start(1000);recSess.recs.push(r);return r;
+  }
+  function startChanRec(ch){if(recSess)ch.rec=addRec(ch.name+'_素',ch.recDest.stream)}
+  $('rec').onclick=()=>{
+    if(!ctx)return;
+    if(!recSess){
+      recSess={start:Date.now(),st:stamp(),recs:[],markers:[]};
+      addRec('放送音',recDest.stream);chans.forEach(startChanRec);
+      $('rec').textContent='録音停止';$('rec').classList.add('on');toast('録音を始めました');
+    }else{
+      const s=recSess;s.recs.forEach(r=>{if(r.mr.state!=='inactive')r.mr.stop()});
+      if(s.markers.length){const txt=s.markers.map(m=>`${m.t.toFixed(3)}\t${m.t.toFixed(3)}\t${m.text}`).join('\n')+'\n';finished.unshift({name:`${s.st}_マーカー.txt`,blob:new Blob([txt],{type:'text/plain'})})}
+      setTimeout(()=>{recSess=null},50);
+      $('rec').textContent='録音開始';$('rec').classList.remove('on');$('recT').textContent='';toast('録音を止めました。下のリストから保存できます');
+    }
+  };
+  function addMarker(){
+    if(!recSess){toast('録音中だけマーカーを打てます',true);return}
+    const t=(Date.now()-recSess.start)/1000,text=$('markTxt').value.trim()||'マーカー'+(recSess.markers.length+1);
+    recSess.markers.push({t,text});$('markTxt').value='';toast(`マーカー ${mmss(t)} ${text}`);
+  }
+  $('mark').onclick=addMarker;
+  $('markTxt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();addMarker()}});
+  let filesT=null;function renderFilesSoon(){if(!filesT)filesT=setTimeout(()=>{filesT=null;renderFiles()},1500)}
+  function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+  function renderFiles(){
+    const box=$('files');box.innerHTML='';
+    const row=(label,fn)=>{const d=document.createElement('div');d.className='fl';const s=document.createElement('span');s.textContent=label;const b=document.createElement('button');b.textContent='保存';b.onclick=fn;d.append(s,b);box.appendChild(d)};
+    backups.forEach(b=>{const parts=b.parts.filter(Boolean);row(`${b.name}：スマホ側の高音質バックアップ（${(b.bytes/1048576).toFixed(1)}MB・受信中）`,()=>dl(new Blob(parts,{type:b.mime||'audio/webm'}),`${stamp()}_${safeName(b.name)}_バックアップ.${extOf(b.mime)}`))});
+    finished.forEach(f=>row(f.name,()=>dl(f.blob,f.name)));
+    if(!box.children.length)box.innerHTML='<p class="mut" style="margin:0">録音したファイルはここに並びます。</p>';
+  }
+
+  /* ----- キーボード ----- */
+  document.addEventListener('keydown',e=>{
+    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+    const dm=e.code.match(/^Digit(\d)$/);
+    if(dm&&e.shiftKey){const n=+dm[1],ch=[...chans.values()][n-1];if(ch){e.preventDefault();setOn(ch,!ch.state.on)}return}
+    if(dm){playSe((+dm[1]+9)%10);return}
+    const k=e.key.toLowerCase();
+    if(k==='escape')stopSe();
+    else if(k==='d')$('duck').click();
+    else if(k==='b')stopBgm();
+    else if(k==='m')addMarker();
+    else if(k==='t')tbOn();
+  });
+  document.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='t')tbOff()});
+
+  /* ----- メーター・自動ダッキング・BGM残り ----- */
+  let lastUi=0;
+  function loop(ts){
+    $('mMeter').style.width=pct(rmsDb(mAn,buf)+6)+'%';
+    chans.forEach(ch=>{if(ch.meterEl)ch.meterEl.style.width=pct(rmsDb(ch.an,buf)+6)+'%'});
+    const v=rmsDb(voiceAn,buf),now=performance.now();
+    if($('autoDuck').checked&&v>-42)duckHold=now+600;
+    const target=(manualDuck||now<duckHold)?+$('duckD').value:1;
+    bgmDuck.gain.setTargetAtTime(target,ctx.currentTime,target<1?0.08:0.45);
+    if(ts-lastUi>200){
+      lastUi=ts;
+      if(cur){const d=cur.t.buf.duration,el=ctx.currentTime-cur.t0,pos=cur.src.loop?el%d:Math.min(el,d),rem=d-pos;
+        $('bgmName').textContent=(cur.src.loop?'ループ中：':'再生中：')+cur.t.name;$('bgmName').classList.remove('mut');
+        $('bgmRem').textContent='残り '+mmss(rem);$('bgmRem').classList.toggle('hot',!cur.src.loop&&rem<10);$('bgmProg').style.width=(pos/d*100)+'%';}
+      else{$('bgmName').textContent='停止中';$('bgmName').classList.add('mut');$('bgmRem').textContent='';$('bgmProg').style.width='0'}
+      if(recSess)$('recT').textContent='● '+mmss((Date.now()-recSess.start)/1000);
+    }
+    requestAnimationFrame(loop);
+  }
+  window.addEventListener('beforeunload',e=>{if(chans.size||recSess){e.preventDefault();e.returnValue=''}});
+  if(store.get('rr-code',''))$('startMsg').textContent='前回と同じルームコードで再開します。出演者は自動でつながり直します。';
+}
+
+/* =========================================================
+   出演者（スマホ）
+   ========================================================= */
+function talentMain(){
+  $('talent').classList.remove('hide');
+  const room=P.get('room').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  let turn=null;try{if(P.get('t'))turn=b64d(P.get('t'))}catch(e){}
+  const srv=P.get('s')||'';
+  let cid=store.get('rr-cid','');if(!cid){cid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('rr-cid',cid)}
+  $('tName').value=store.get('rr-name','');
+  const warn=t=>{$('tWarn').textContent=t;$('tWarn').classList.remove('hide')};
+  if(!window.isSecureContext||!navigator.mediaDevices)warn('このページはHTTPSで開かないとマイクが使えません。スタジオにURLを確認してください。');
+  let peer=null,call=null,conn=null,mic=null,stopped=false,wake=null,actx=null,an=null,retryT=null,name='',prevStat=null;
+  let micCfg='';
+  const sid=PREFIX+room;
+  const status=(big,small,live)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live)};
+  bindRange('tRet',fmtPct,v=>$('tRetEl').volume=v);
+
+  async function getMic(){
+    const cfg=JSON.stringify([$('tMicSel').value,$('tEar').checked,$('tNs').checked]);
+    if(mic&&cfg===micCfg)return mic;
+    if(mic)mic.getTracks().forEach(t=>t.stop());
+    const id=$('tMicSel').value;
+    mic=await navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:!$('tEar').checked,noiseSuppression:$('tNs').checked,autoGainControl:false,channelCount:1}});
+    micCfg=cfg;
+    if(!actx)actx=new AudioContext();
+    an=actx.createAnalyser();an.fftSize=1024;actx.createMediaStreamSource(mic).connect(an);
+    try{const ds=await navigator.mediaDevices.enumerateDevices();const sel=$('tMicSel'),v=sel.value;sel.innerHTML='';ds.filter(d=>d.kind==='audioinput').forEach((d,i)=>{const o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||'マイク'+(i+1);sel.appendChild(o)});if(v)sel.value=v}catch(e){}
+    return mic;
+  }
+  const b=new Float32Array(1024);
+  (function m(){if(an){const w=pct(rmsDb(an,b)+6)+'%';$('tMeter').style.width=w;$('tSetMeter').style.width=w}requestAnimationFrame(m)})();
+  $('tTest').onclick=async()=>{try{await getMic();$('tTestBox').classList.remove('hide');$('tWarn').classList.add('hide')}catch(e){warn('マイクの使用を許可してください（ブラウザの設定から許可できます）')}};
+  $('tMicSel').onchange=()=>getMic().catch(()=>{});
+
+  $('tGo').onclick=async()=>{
+    name=$('tName').value.trim()||'出演者';store.set('rr-name',name);
+    try{await getMic()}catch(e){warn('マイクの使用を許可してください（ブラウザの設定から許可できます）');return}
+    if(actx)actx.resume();
+    $('tSetup').classList.add('hide');$('tLive').classList.remove('hide');
+    $('tRetEl').play().catch(()=>{});
+    keepAwake();
+    const be=await backend();
+    try{peer=new Peer(peerOpts(srv,turn,be))}catch(e){status('エラー','接続ライブラリを読み込めませんでした');return}
+    peer.on('open',()=>dial());
+    peer.on('error',e=>{
+      if(stopped)return;
+      if(e.type==='peer-unavailable')status('待機中','スタジオがまだ開いていません。自動でつなぎ直します…');
+      else status('待機中','回線エラー（'+e.type+'）。つなぎ直します…');
+      retry(3000);
+    });
+    peer.on('disconnected',()=>{if(!stopped)setTimeout(()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}},1500)});
+    setInterval(talentTick,1000);
+    sendBattery();setInterval(sendBattery,30000);
+  };
+  function retry(ms){if(stopped)return;clearTimeout(retryT);retryT=setTimeout(dial,ms)}
+  function dial(){
+    if(stopped||!peer||peer.destroyed)return;
+    if(peer.disconnected){try{peer.reconnect()}catch(e){}retry(2000);return}
+    try{conn&&conn.close();call&&call.close()}catch(e){}
+    if(!$('tally').classList.contains('live'))status('待機中','スタジオにつないでいます…');
+    openConn();
+    const c=peer.call(sid,mic,{metadata:{name,cid},sdpTransform});call=c;prevStat=null;
+    if(!c){retry(3000);return}
+    c.on('stream',s=>{
+      const el=$('tRetEl');el.srcObject=s;el.play().catch(()=>status($('tallyT').textContent,'画面をタップすると返しが聞こえます'));
+      setJB(c.peerConnection,80);
+      if(!$('tally').classList.contains('live'))status('待機中','つながりました。スタジオがマイクを上げるとON AIRになります');
+    });
+    c.on('close',()=>{if(call===c&&!stopped){status('待機中','切れました。つなぎ直します…');retry(1500)}});
+    c.on('error',()=>{if(call===c)retry(2000)});
+    const pc=c.peerConnection;
+    if(pc)pc.addEventListener('connectionstatechange',()=>{
+      if(call!==c)return;
+      if(pc.connectionState==='failed'){status('待機中','つながりません。Wi-Fiに切り替えるか、スタジオにTURN設定を頼んでください');retry(2500)}
+      else if(pc.connectionState==='disconnected'){status($('tallyT').textContent,'電波が不安定です…',$('tally').classList.contains('live'))}
+    });
+  }
+  function openConn(){
+    const c=peer.connect(sid,{metadata:{name,cid},reliable:true});conn=c;
+    if(!c)return;
+    c.on('open',()=>{c.send({t:'cough',on:coughOn});sendBattery();flushBk()});
+    c.on('data',onMsg);
+    c.on('close',()=>{if(conn===c&&!stopped&&call&&call.open)setTimeout(()=>{if(conn===c&&!stopped)openConn()},1500)});
+  }
+  const sendMsg=m=>{if(conn&&conn.open)try{conn.send(m)}catch(e){}};
+  let clock=null,tbOnNow=false;
+  function onMsg(d){
+    if(!d||typeof d!=='object')return;
+    if(d.t==='tally')d.on?status('ON AIR','あなたの声が放送に出ています',true):status('待機中','マイクはスタジオで下がっています');
+    else if(d.t==='cue')$('cue').textContent=String(d.text||'').slice(0,80);
+    else if(d.t==='tb'){tbOnNow=!!d.on;$('tTb').classList.toggle('hide',!tbOnNow)}
+    else if(d.t==='clock'){clock={off:(+d.now||Date.now())-Date.now(),start:d.start?+d.start:null,end:d.end?+d.end:null};talentClock()}
+    else if(d.t==='jb'){if(call)setJB(call.peerConnection,Math.max(0,Math.min(400,+d.ms||0)))}
+    else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
+    else if(d.t==='kick'){stopped=true;status('終了','スタジオが接続を終えました');cleanup()}
+  }
+  function talentClock(){
+    if(!clock||(!clock.end&&!clock.start)){$('tClock').classList.add('hide');return}
+    const now=Date.now()+clock.off;$('tClock').classList.remove('hide');
+    if(clock.end){const r=(clock.end-now)/1000;$('tClockL').textContent='番組終了まで';$('tClockV').textContent=(r<0?'-':'')+mmss(Math.abs(r));$('tClockV').classList.toggle('hot',r<60)}
+    else{$('tClockL').textContent='本番経過';$('tClockV').textContent=mmss((now-clock.start)/1000);$('tClockV').classList.remove('hot')}
+  }
+  async function talentTick(){
+    talentClock();
+    if(call){const l=await netStats(call.peerConnection,prevStat).catch(()=>null);if(l){prevStat=l;$('tLat').textContent='返しの遅延 '+latText(l);$('tLat').classList.toggle('bad',latBad(l))}}
+    if(bk.rec)$('tBk').textContent=`高音質バックアップ録音中（送信待ち ${bk.queue.length}）`;
+  }
+  async function sendBattery(){try{if(navigator.getBattery){const bt=await navigator.getBattery();sendMsg({t:'bat',lv:bt.level,charging:bt.charging})}}catch(e){}}
+  // 高音質バックアップ：スマホで録って、少しずつスタジオへ送る（切れても再接続後に続きを送る）
+  const bk={rec:null,seq:0,queue:[],mime:'',ss:'',all:[]};
+  function startBk(){
+    if(bk.rec||!mic||!window.MediaRecorder)return;
+    const m=pickMime();try{bk.rec=new MediaRecorder(mic,m?{mimeType:m,audioBitsPerSecond:128000}:{})}catch(e){return}
+    bk.mime=bk.rec.mimeType||m;bk.ss=Date.now().toString(36);bk.seq=0;
+    bk.rec.ondataavailable=async e=>{if(!e.data.size)return;const buf=await e.data.arrayBuffer();bk.queue.push({ss:bk.ss,seq:bk.seq++,buf});bk.all.push(buf);$('tBkSave').classList.remove('hide');flushBk()};
+    bk.rec.start(2000);
+  }
+  function stopBk(){if(bk.rec&&bk.rec.state!=='inactive')bk.rec.stop();bk.rec=null;$('tBk').textContent=''}
+  function flushBk(){while(bk.queue.length&&conn&&conn.open){const it=bk.queue[0];try{conn.send({t:'bk',cid,ss:it.ss,seq:it.seq,mime:bk.mime,buf:it.buf})}catch(e){break}bk.queue.shift()}}
+  document.querySelectorAll('.sigs button').forEach(bt=>bt.onclick=()=>{sendMsg({t:'sig',k:bt.dataset.s});bt.textContent='送りました';setTimeout(()=>bt.textContent={ok:'OK',wait:'ちょっと待って',trouble:'トラブル'}[bt.dataset.s],1500)});
+  $('tBkSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(bk.all,{type:bk.mime||'audio/webm'}));a.download=`${stamp()}_${safeName(name)}_スマホ録音.${extOf(bk.mime)}`;document.body.appendChild(a);a.click();a.remove()};
+  let coughOn=false;
+  $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);$('cough').textContent=coughOn?'カフ中（押すとマイクを戻す）':'カフ（押すとマイクを切る）';sendMsg({t:'cough',on:coughOn})};
+  $('tEnd').onclick=()=>{if(!confirm('接続を終えますか？'))return;stopped=true;flushBk();setTimeout(cleanup,1500);status('終了','接続を終えました。ページを再読み込みするとつなぎ直せます')};
+  function cleanup(){stopBk();try{call&&call.close();conn&&conn.close();peer&&peer.destroy()}catch(e){}mic&&mic.getTracks().forEach(t=>t.stop());try{wake&&wake.release()}catch(e){}}
+  async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!stopped){keepAwake();$('tRetEl').play().catch(()=>{});if(actx)actx.resume()}});
+  document.addEventListener('click',()=>{const el=$('tRetEl');if(el.paused&&el.srcObject)el.play().catch(()=>{})});
+  window.addEventListener('beforeunload',e=>{if(peer&&!stopped){e.preventDefault();e.returnValue=''}});
+}
+}
+</script>
+</body>
+</html>
