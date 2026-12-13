@@ -186,7 +186,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="k"><span>終了時刻</span><input type="time" id="endAt"></div>
       <button id="progBtn">本番スタート</button>
     </div>
-    <div class="t4"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー</button><button id="openInv">招待 <b id="codeMini" class="num"></b></button><button id="openSet">設定</button></div>
+    <div class="t4"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー</button><button id="openInv">招待 <b id="codeMini" class="num"></b></button><button id="impBtn">素材を取り込む</button><input type="file" id="impFile" accept="audio/*" multiple class="hide"><button id="openSet">設定</button></div>
   </header>
 
   <div id="startPane" class="pn" style="text-align:center;padding:26px;margin:12px max(1.2vw,10px)">
@@ -948,6 +948,39 @@ function studioMain(){
     }
     kind==='bgm'?renderTracks():kind==='cm'?renderCm():renderPads();
   }
+
+  /* ----- 素材をまとめて取り込む（ファイル名で振り分け） ----- */
+  function classify(name,dur){
+    const n=name.normalize('NFKC').toUpperCase();
+    if(/^CM|(^|[^A-Z])CM ?\d/.test(n))return 'cm';
+    if(/^SE[ _-]|ジングル|JINGLE|^SE$/.test(n))return 'se';
+    if(/^BGM|^曲|(^|[^A-Z])(OP|ED|BGM)([^A-Z]|$)/.test(n))return 'bgm';
+    return dur<15?'se':'bgm';
+  }
+  const cleanName=n=>n.replace(/\.[^.]+$/,'').replace(/^(BGM|SE)[ _-]+/i,'');
+  async function importAll(files){
+    if(!ctx){toast('先に「卓を起動する」を押してください',true);return}
+    const got={bgm:0,cm:0,se:0},newCm=[];let skip=0;
+    const list=[...files].filter(f=>/^audio\/|\.(mp3|m4a|wav|aac|ogg|flac)$/i.test(f.type||f.name)).sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true}));
+    for(const f of list){
+      try{
+        const b=await ctx.decodeAudioData(await f.arrayBuffer());
+        const kind=classify(f.name,b.duration),name=cleanName(f.name);
+        if(listOf(kind).some(x=>x.name===name)){skip++;continue}
+        const loop=kind==='bgm'&&!/(^|[^A-Z])(OP|ED)([^A-Z]|$)|曲/i.test(name.normalize('NFKC'));
+        const o={id:kind+Date.now()+Math.random().toString(36).slice(2,6),kind,name,blob:f,loop,ord:Date.now()+got[kind]};
+        idb.put(o);const it=Object.assign({},o,{buf:b});listOf(kind).push(it);got[kind]++;
+        if(kind==='cm')newCm.push(it.id);
+      }catch(e){toast(`${f.name} は読み込めませんでした`,true)}
+    }
+    newCm.forEach(id=>{if(!cmQ.includes(id))cmQ.push(id)});saveCm();
+    renderTracks();renderPads();renderCm();
+    toast(`取り込みました：BGM ${got.bgm}・CM ${got.cm}（枠に入れました）・SE ${got.se}`+(skip?`／同じ名前の${skip}件は飛ばしました`:''));
+  }
+  $('impBtn').onclick=()=>$('impFile').click();
+  $('impFile').onchange=e=>{importAll(e.target.files);e.target.value=''};
+  document.addEventListener('dragover',e=>{if($('studio').classList.contains('hide'))return;e.preventDefault()});
+  document.addEventListener('drop',e=>{if($('studio').classList.contains('hide')||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();importAll(e.dataTransfer.files)});
 
   /* ----- BGM ----- */
   let cur=null,preview=null,manualDuck=false,duckHold=0;
