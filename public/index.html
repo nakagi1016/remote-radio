@@ -371,7 +371,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
     <div class="pn" id="fxPn">
-      <h2>エフェクト（かけるかどうかは出演者ごと）</h2>
+      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-3</span></h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
       <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
@@ -1368,7 +1368,7 @@ function studioMain(){
   // 曲の素材ごとの大きさの差をならす（大きく作ったファイルでもBGMと同じくらいに）
   const cueNormC=new WeakMap();
   function cueNorm(buf){if(cueNormC.has(buf))return cueNormC.get(buf);let ss=0,n=0;const st=Math.max(1,Math.floor(buf.sampleRate/2000));for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i+=st){const v=d[i];if(Math.abs(v)>0.003){ss+=v*v;n++}}}
-    const db=n?10*Math.log10(ss/n):-60,gain=Math.min(1,Math.pow(10,(-21-db)/20));cueNormC.set(buf,gain);return gain}
+    const db=n?10*Math.log10(ss/n):-60,gain=Math.min(1,Math.pow(10,(-27-db)/20));cueNormC.set(buf,gain);return gain}
   function playCue(pd){
     stopCue(0.15);stopBgm();
     const src=ctx.createBufferSource(),gg=g(cueNorm(pd.buf));src.buffer=pd.buf;src.connect(gg);gg.connect(cueBus);src.start();
