@@ -308,7 +308,10 @@ export default {
 
     // 投稿フォーム専用の短いアドレス（FORM_HOSTS に書いたホスト）では、トップがそのまま投稿フォームになる
     const formHosts = String(env.FORM_HOSTS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-    if (formHosts.includes(url.hostname.toLowerCase())) {
+    const h = url.hostname.toLowerCase();
+    // 独自ドメイン（workers.dev 以外）で開いたときは、トップがそのまま投稿フォームになる
+    const isCustom = !h.endsWith(".workers.dev") && h !== "localhost" && h !== "127.0.0.1";
+    if ((isCustom || formHosts.includes(h)) && !url.search) {
       if (url.pathname === "/" ) return env.ASSETS.fetch(new Request(new URL("/post", url), request));
       if (url.pathname === "/studio") return env.ASSETS.fetch(new Request(new URL("/", url), request));
     }
