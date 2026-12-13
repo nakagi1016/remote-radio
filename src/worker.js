@@ -97,6 +97,8 @@ export class Board extends DurableObject {
       created INTEGER, updated INTEGER, status TEXT DEFAULT 'new', ord REAL DEFAULT 0,
       by TEXT DEFAULT '', reading TEXT DEFAULT '', read_at INTEGER, ip TEXT)`);
     this.sql.exec(`CREATE INDEX IF NOT EXISTS posts_upd ON posts(updated)`);
+    // 表示用に運営が改行などを直した本文（元の本文はそのまま残す）
+    try { this.sql.exec(`ALTER TABLE posts ADD COLUMN disp TEXT DEFAULT ''`); } catch (e) {}
     this.sql.exec(`CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)`);
     this.hits = new Map();
   }
@@ -129,8 +131,8 @@ export class Board extends DurableObject {
       const seg = JSON.parse(this.kvGet("seg") || "null");
       let letter = null;
       if (v.id && (v.phase === "name" || v.phase === "body")) {
-        const r = [...this.sql.exec("SELECT id,corner,rn,area,age,body FROM posts WHERE id=?", Number(v.id))][0];
-        if (r) letter = { id: r.id, rn: r.rn, area: r.area || "", age: r.age || "", corner: (c.corners.find((x) => x.id === r.corner) || {}).name || "", body: v.phase === "body" ? r.body : null };
+        const r = [...this.sql.exec("SELECT id,corner,rn,area,age,body,disp FROM posts WHERE id=?", Number(v.id))][0];
+        if (r) letter = { id: r.id, rn: r.rn, area: r.area || "", age: r.age || "", corner: (c.corners.find((x) => x.id === r.corner) || {}).name || "", body: v.phase === "body" ? (r.disp || r.body) : null };
       }
       const ranking = [...this.sql.exec("SELECT rn, COUNT(*) AS n FROM posts WHERE status='done' GROUP BY rn ORDER BY n DESC, MIN(read_at) ASC LIMIT 20")].map((x) => ({ rn: x.rn, count: x.n }));
       const total = [...this.sql.exec("SELECT COUNT(*) AS n FROM posts")][0].n;
@@ -184,7 +186,7 @@ export class Board extends DurableObject {
     if (path === "admin/posts") {
       const since = Number(url.searchParams.get("since") || 0);
       const now = Date.now();
-      const rows = [...this.sql.exec("SELECT id,corner,rn,body,area,age,created,updated,status,ord,by,reading,read_at FROM posts WHERE updated>? ORDER BY id LIMIT 3000", since)];
+      const rows = [...this.sql.exec("SELECT id,corner,rn,body,disp,area,age,created,updated,status,ord,by,reading,read_at FROM posts WHERE updated>? ORDER BY id LIMIT 3000", since)];
       return ok({ now, posts: rows, config: this.config() });
     }
 
@@ -212,6 +214,7 @@ export class Board extends DurableObject {
       if (["new", "pick", "adopt", "done", "ng"].includes(body.status)) { sets.push("status=?"); args.push(body.status); sets.push("by=?"); args.push(clip(body.by, 30)); }
       if (typeof body.ord === "number") { sets.push("ord=?"); args.push(body.ord); }
       if (typeof body.reading === "string") { sets.push("reading=?"); args.push(clip(body.reading, 30)); }
+      if (typeof body.disp === "string" && role === "admin") { sets.push("disp=?"); args.push(clip(body.disp, 3000)); }
       if (body.status === "done") { sets.push("read_at=?"); args.push(Date.now()); }
       if (!sets.length) return err("nothing", 400);
       sets.push("updated=?"); args.push(Date.now());

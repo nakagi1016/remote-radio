@@ -278,6 +278,8 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   #venueBox{background:#0b0c0e;border:1px solid #ff7eb655;border-radius:12px;padding:10px 12px;margin-bottom:10px}
   .vtarget{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.vtarget b{font-size:16px}
   #vPhase.on{background:#ff7eb6;color:#111}
+  #edBox{position:fixed;z-index:11;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);background:#16181d;border:1px solid var(--ln);border-radius:16px;padding:16px;display:grid;gap:8px;box-shadow:0 20px 60px #000c}
+  #edTa{font:18px/1.7 "Noto Sans JP",sans-serif;min-height:260px}
   .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:8px}
   #mailList,#mailAdopt{max-height:560px;overflow:auto;padding-right:4px}
   .crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:6px;align-items:center}
@@ -286,7 +288,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="pn" id="mailPn">
     <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
     <div id="venueBox" class="hide">
-      <div class="vtarget"><span class="mut">会場に出すメール</span><b id="vTarget">（出演者が開いているメール）</b><span class="tag" id="vPhase">表示なし</span></div>
+      <div class="vtarget"><span class="mut">会場に出すメール</span><b id="vTarget">（出演者が開いているメール）</b><span class="tag" id="vPhase">表示なし</span><button id="vEdit" style="min-height:34px;padding:2px 10px">改行を直す</button></div>
       <div class="row" style="margin:6px 0"><button id="vName" class="pri">① 名前を出す</button><button id="vBody" class="pri">② 本文を出す</button><button id="vClear">消す</button><button id="vRank">ランキング</button></div>
       <details><summary>会場画面の設定（効果音・ランキング・連携アドレス）</summary>
         <div style="display:grid;gap:6px;margin-top:6px">
@@ -382,6 +384,14 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
         <p class="mut" style="margin:4px 0"><kbd>Shift</kbd>＋<kbd>1</kbd>〜<kbd>6</kbd> 出演者のON AIR切替／<kbd>1</kbd>〜<kbd>0</kbd> SE／<kbd>Esc</kbd> SE全停止／<kbd>B</kbd> BGMフェードアウト／<kbd>D</kbd> BGM下げ／<kbd>T</kbd> トークバック（押している間）／<kbd>M</kbd> マーカー</p>
       </details>
     </div>
+  </div>
+  <div class="scrim hide" id="edScrim" style="z-index:10"></div>
+  <div id="edBox" class="hide">
+    <h2 style="margin:0 0 4px">改行を直す</h2><div class="mut" id="edWho"></div>
+    <textarea id="edTa" rows="12"></textarea>
+    <div id="edWarn" class="mut" style="color:var(--yel)"></div>
+    <div class="row"><button id="edSave" class="pri">保存</button><button id="edReset">届いた元の文に戻す</button><button id="edCancel">やめる</button></div>
+    <p class="mut" style="margin:6px 0 0">ここで直した文が、会場画面と出演者のスマホに出ます。届いた元の文は消えません。</p>
   </div>
   <div id="toasts"></div>
 </section>
@@ -1186,17 +1196,18 @@ function studioMain(){
     if(p.status!=='new')hd.appendChild(span(ST[p.status]+(p.by?`（${p.by}）`:''),'tag'+(p.status==='adopt'?' r':p.status==='pick'?' y':'')));
     d.appendChild(hd);
     if(p.reading)d.appendChild(span(`${p.reading}さんが開いています`,'rd'));
-    const bd=document.createElement('div');bd.className='bd';bd.textContent=p.body;bd.onclick=()=>bd.classList.toggle('open');d.appendChild(bd);
+    if(p.disp)hd.appendChild(span('改行を直した版','tag y'));const bd=document.createElement('div');bd.className='bd';bd.textContent=p.disp||p.body;bd.onclick=()=>bd.classList.toggle('open');d.appendChild(bd);
     const ac=document.createElement('div');ac.className='ac';
     if(inAdopt){
       ac.append(btn('↑',()=>{if(idx>0){const o=arr[idx-1].ord;mset(arr[idx-1],{ord:p.ord});mset(p,{ord:o})}}),
         btn('↓',()=>{if(idx<arr.length-1){const o=arr[idx+1].ord;mset(arr[idx+1],{ord:p.ord});mset(p,{ord:o})}}),
-        btn('読んだ',()=>mset(p,{status:'done'})),btn('採用を外す',()=>mset(p,{status:'pick'})));
+        btn('読んだ',()=>mset(p,{status:'done'})),btn('採用を外す',()=>mset(p,{status:'pick'})),btn('改行',()=>openEd(p)));
     }else{
       if(p.status!=='pick')ac.appendChild(btn('候補',()=>mset(p,{status:'pick'})));
       if(p.status!=='adopt')ac.appendChild(btn('採用',()=>mset(p,{status:'adopt',ord:Date.now()})));
       if(p.status!=='ng')ac.appendChild(btn('ボツ',()=>mset(p,{status:'ng'})));
       if(p.status!=='new')ac.appendChild(btn('未読に戻す',()=>mset(p,{status:'new'})));
+      ac.appendChild(btn('改行',()=>openEd(p)));
     }
     d.appendChild(ac);return d;
   }
@@ -1277,6 +1288,17 @@ function studioMain(){
     vPhase=phase;vId=p?p.id:0;renderVenue();
     try{await mapi('admin/venue',{phase,id:vId})}catch(e){toast('会場画面に送れませんでした',true)}
   }
+  let edP=null;const squash=t=>String(t).replace(/\s+/g,'');
+  function openEd(p){
+    edP=p;$('edWho').textContent=`${p.rn}（${cornerName(p.corner)}）`;$('edTa').value=p.disp||p.body;$('edWarn').textContent='';
+    $('edBox').classList.remove('hide');$('edScrim').classList.remove('hide');$('edTa').focus();
+  }
+  function closeEd(){edP=null;$('edBox').classList.add('hide');$('edScrim').classList.add('hide')}
+  $('edTa').addEventListener('input',()=>{$('edWarn').textContent=edP&&squash($('edTa').value)!==squash(edP.body)?'改行・空白以外の文字も変わっています（そのまま保存もできます）':''});
+  $('edSave').onclick=()=>{if(!edP)return;const v=$('edTa').value.replace(/\s+$/,'');mset(edP,{disp:v===edP.body?'':v});toast('改行を直した版を保存しました');closeEd()};
+  $('edReset').onclick=()=>{if(!edP)return;mset(edP,{disp:''});toast('届いた元の文に戻しました');closeEd()};
+  $('edCancel').onclick=closeEd;$('edScrim').onclick=closeEd;
+  $('vEdit').onclick=()=>{const p=vTargetPost();if(p)openEd(p);else toast('直すメールがありません',true)};
   $('vName').onclick=()=>setVenue('name');$('vBody').onclick=()=>setVenue('body');$('vClear').onclick=()=>setVenue('none');$('vRank').onclick=()=>setVenue('ranking');
   $('vApiCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('vApi').textContent);toast('コピーしました')}catch(e){}};
   setInterval(()=>{if(M.cfg)renderVenue()},1500);
@@ -1763,7 +1785,7 @@ function talentMain(){
   async function tPoll(){
     try{
       const d=await tapi('admin/posts?since='+TM.since);TM.since=Math.max(0,d.now-3000);TM.cfg=d.config;
-      let ch=false;d.posts.forEach(p=>{const o=TM.posts.get(p.id);if(o&&o._busy)return;if(!o||o.updated!==p.updated){if(o&&TM.open===o)Object.assign(o,p);else TM.posts.set(p.id,p);ch=true}});
+      let ch=false;d.posts.forEach(p=>{const o=TM.posts.get(p.id);if(o&&o._busy)return;if(!o||o.updated!==p.updated){if(o&&TM.open===o){Object.assign(o,p);$('trBody').textContent=o.disp||o.body}else TM.posts.set(p.id,p);ch=true}});
       const n=[...TM.posts.values()].filter(p=>p.status==='new').length,a=[...TM.posts.values()].filter(p=>p.status==='adopt').length;
       $('tMailN').textContent=(n||a)?`未読${n} 採用${a}`:'';
       if(ch&&TM.view==='mail'&&!TM.open)renderT();
@@ -1790,7 +1812,7 @@ function talentMain(){
       if(p.by&&p.status!=='new')hd.appendChild(tspan(`${TST[p.status]}：${p.by}`,'mut'));
       hd.firstChild.style.fontWeight='900';d.appendChild(hd);
       if(p.reading&&p.reading!==name)d.appendChild(tspan(`${p.reading}さんが開いています`,'rd'));
-      const bd=document.createElement('div');bd.className='bd';bd.textContent=p.body;d.appendChild(bd);
+      const bd=document.createElement('div');bd.className='bd';bd.textContent=p.disp||p.body;d.appendChild(bd);
       d.onclick=()=>openReader(p);L.appendChild(d);
     });
   }
@@ -1799,7 +1821,7 @@ function talentMain(){
     $('tmBrowse').classList.add('hide');$('tReader').classList.remove('hide');
     $('trCorner').textContent=tCorner(p.corner);$('trRn').textContent='ラジオネーム　'+p.rn;
     $('trMeta').textContent=[p.area,p.age&&(/^\d+$/.test(p.age)?p.age+'歳':p.age)].filter(Boolean).join('・');
-    $('trBody').textContent=p.body;$('trBody').parentElement.style.setProperty('--msz',TM.size+'px');
+    $('trBody').textContent=p.disp||p.body;$('trBody').parentElement.style.setProperty('--msz',TM.size+'px');
     paintReaderState();window.scrollTo(0,0);
   }
   function paintReaderState(){const p=TM.open;if(!p)return;document.querySelectorAll('#tReader [data-st]').forEach(b=>b.classList.toggle('cur',b.dataset.st===p.status))}
