@@ -117,9 +117,38 @@ export class Board extends DurableObject {
     return null;
   }
 
+  async webSocketMessage(ws, msg) {
+    const a = ws.deserializeAttachment() || {};
+    if (a.role !== "tx" || typeof msg !== "string" || msg.length > 2000) return;
+    if (!a.ok) {
+      // 送信側は最初に {"auth":"合言葉"} を送る（URLに合言葉を載せないため）
+      let m = null; try { m = JSON.parse(msg); } catch (e) {}
+      const hash = this.kvGet("adminHash");
+      if (m && m.auth && hash && (await sha256("rr:" + String(m.auth))) === hash) {
+        a.ok = true; ws.serializeAttachment(a); ws.send('{"ok":true}');
+      } else { try { ws.close(1008, "auth"); } catch (e) {} }
+      return;
+    }
+    for (const r of this.ctx.getWebSockets("rx")) { try { r.send(msg); } catch (e) {} }
+  }
+  async webSocketClose(ws, code, reason) { try { ws.close(code, reason); } catch (e) {} }
+  async webSocketError(ws) { try { ws.close(1011, "error"); } catch (e) {} }
+
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/^\/api\//, "");
+
+    // 音量（波形）の中継：卓（送信）→ 会場画面（受信）。保存しない
+    if (path === "level") {
+      if (request.headers.get("Upgrade") !== "websocket") return new Response("level: websocket only", { status: 426 });
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      const role = url.searchParams.get("role") === "tx" ? "tx" : "rx";
+      this.ctx.acceptWebSocket(server, [role]);
+      server.serializeAttachment({ role, ok: false });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+
     const body = request.method === "POST" ? await request.json().catch(() => ({})) : {};
     const ok = (o) => json(o);
     const err = (m, st) => json({ error: m }, st);

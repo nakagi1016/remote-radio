@@ -1302,6 +1302,21 @@ function studioMain(){
   $('vName').onclick=()=>setVenue('name');$('vBody').onclick=()=>setVenue('body');$('vClear').onclick=()=>setVenue('none');$('vRank').onclick=()=>setVenue('ranking');
   $('vApiCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('vApi').textContent);toast('コピーしました')}catch(e){}};
   setInterval(()=>{if(M.cfg)renderVenue()},1500);
+  // 会場画面へ放送音（リミッター後）の波形を1秒に20回送る：{"w":[0〜127 ×48]}
+  let lvWs=null,lvBuf=null;
+  function lvConnect(){
+    if(!M.cast||lvWs)return;
+    const ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/api/level?role=tx');lvWs=ws;
+    ws.onopen=()=>ws.send(JSON.stringify({auth:M.key}));
+    ws.onclose=()=>{if(lvWs===ws){lvWs=null;setTimeout(lvConnect,2000)}};ws.onerror=()=>{};
+  }
+  setInterval(()=>{
+    if(!ctx||!mAn)return;if(!lvWs){lvConnect();return}if(lvWs.readyState!==1)return;
+    if(!lvBuf)lvBuf=new Uint8Array(mAn.fftSize);mAn.getByteTimeDomainData(lvBuf);
+    const n=48,seg=lvBuf.length/n,w=new Array(n);
+    for(let i=0;i<n;i++){let m=0;for(let j=Math.floor(i*seg),e=Math.floor((i+1)*seg);j<e;j++){const d=Math.abs(lvBuf[j]-128);if(d>m)m=d}w[i]=m>127?127:m}
+    try{lvWs.send(JSON.stringify({w}))}catch(e){}
+  },50);
 
   /* ----- 進行表 ----- */
   const KIND={talk:'トーク',mail:'メール',song:'曲',cm:'CM',end:'エンディング'};
