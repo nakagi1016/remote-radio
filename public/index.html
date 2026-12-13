@@ -278,6 +278,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   #venueBox{background:#0b0c0e;border:1px solid #ff7eb655;border-radius:12px;padding:10px 12px;margin-bottom:10px}
   .vtarget{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.vtarget b{font-size:16px}
   #vPhase.on{background:#ff7eb6;color:#111}
+  #vCue{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#1d1420;border-radius:10px;padding:6px 10px;margin-top:6px}#vCue b{font-size:15px}#vCueDown.on{background:var(--yel);border-color:var(--yel);color:#111}
   #edBox{position:fixed;z-index:11;left:50%;top:50%;transform:translate(-50%,-50%);width:min(640px,94vw);background:#16181d;border:1px solid var(--ln);border-radius:16px;padding:16px;display:grid;gap:8px;box-shadow:0 20px 60px #000c}
   #edTa{font:18px/1.7 "Noto Sans JP",sans-serif;min-height:260px}
   .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:8px}
@@ -289,11 +290,14 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
     <div id="venueBox" class="hide">
       <div class="vtarget"><span class="mut">会場に出すメール</span><b id="vTarget">（出演者が開いているメール）</b><span class="tag" id="vPhase">表示なし</span><button id="vEdit" style="min-height:34px;padding:2px 10px">改行を直す</button></div>
+      <div id="vCue" class="hide"><span class="mut">②の曲</span><b id="vCueName"></b><b class="num" id="vCueRem"></b><button id="vCueDown" class="pri">曲を絞る <kbd>D</kbd></button><button id="vCueOut">フェードアウト <kbd>B</kbd></button></div>
       <div class="row" style="margin:6px 0"><button id="vName" class="pri">① 名前を出す</button><button id="vBody" class="pri">② 本文を出す</button><button id="vClear">消す</button><button id="vRank">ランキング</button></div>
       <details><summary>会場画面の設定（効果音・ランキング・連携アドレス）</summary>
         <div style="display:grid;gap:6px;margin-top:6px">
           <div class="lab" style="grid-template-columns:8em minmax(0,1fr)"><span>①の効果音</span><select id="vSe1"></select></div>
           <div class="lab" style="grid-template-columns:8em minmax(0,1fr)"><span>②の効果音</span><select id="vSe2"></select></div>
+          <div class="mut">コーナーごとの効果音（「共通」のときは上の①②を使います）</div>
+          <div id="vCorner" style="display:grid;gap:4px"></div>
           <div class="mut">読まれた数ランキング</div><div id="vRankList" class="mut"></div>
           <div class="row"><span class="mut">会場画面が読みに行くアドレス</span><b id="vApi" style="word-break:break-all;font-size:12px"></b><button id="vApiCopy">コピー</button></div>
         </div>
@@ -712,7 +716,7 @@ function studioMain(){
   renderInvite();openPeer();
 
   /* ----- 音の回路 ----- */
-  let songBus,cmBus,master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
+  let cueBus,songBus,cmBus,master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
   const buf=new Float32Array(1024);
   const g=(v=1)=>{const n=ctx.createGain();n.gain.value=v;return n};
   function makeIR(sec){
@@ -726,7 +730,7 @@ function studioMain(){
     limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;
     mAn=ctx.createAnalyser();mAn.fftSize=1024;recDest=ctx.createMediaStreamDestination();
     master.connect(limiter);limiter.connect(ctx.destination);limiter.connect(mAn);limiter.connect(recDest);
-    cmBus=g(1);cmBus.connect(master);songBus=g(1);songBus.connect(master);
+    cmBus=g(1);cmBus.connect(master);songBus=g(1);songBus.connect(master);cueBus=g(1);cueBus.connect(master);
     bgmBus=g(0.5);bgmDuck=g(1);bgmBus.connect(bgmDuck);bgmDuck.connect(master);
     seBus=g(0.9);seBus.connect(master);
     echoIn=g(1);echoDelay=ctx.createDelay(1.5);echoFb=g(0.45);echoOut=g(0.6);
@@ -806,7 +810,7 @@ function studioMain(){
       ch.ret=g(1);ch.retOut=g(+$('retVol').value);ch.dest=ctx.createMediaStreamDestination();ch.tbIn=g(1);
       ch.retLim=ctx.createDynamicsCompressor();ch.retLim.threshold.value=-6;ch.retLim.knee.value=0;ch.retLim.ratio.value=20;ch.retLim.attack.value=0.002;ch.retLim.release.value=0.1;
       ch.ret.connect(ch.retOut);ch.retOut.connect(ch.retLim);ch.retLim.connect(ch.dest);
-      bgmDuck.connect(ch.ret);seBus.connect(ch.ret);cmBus.connect(ch.ret);songBus.connect(ch.ret);echoOut.connect(ch.ret);revOut.connect(ch.ret);tbBus.connect(ch.tbIn);ch.tbIn.connect(ch.ret);
+      bgmDuck.connect(ch.ret);seBus.connect(ch.ret);cmBus.connect(ch.ret);songBus.connect(ch.ret);cueBus.connect(ch.ret);echoOut.connect(ch.ret);revOut.connect(ch.ret);tbBus.connect(ch.tbIn);ch.tbIn.connect(ch.ret);
     }
     chans.forEach(x=>{if(x.ret)ch.on.connect(x.ret);if(ch.ret)x.on.connect(ch.ret)});
     chans.set(ch.id,ch);
@@ -862,7 +866,7 @@ function studioMain(){
   function removeChannel(id,quiet){
     const ch=chans.get(id);if(!ch)return;chans.delete(id);
     try{ch.on.disconnect();ch.fader.disconnect();ch.osc.stop();ch.src&&ch.src.disconnect()}catch(e){}
-    if(ch.ret){try{ch.ret.disconnect()}catch(e){}chans.forEach(x=>{try{x.on.disconnect(ch.ret)}catch(e){}});try{tbBus.disconnect(ch.tbIn)}catch(e){}try{cmBus.disconnect(ch.ret)}catch(e){}try{songBus.disconnect(ch.ret)}catch(e){}}
+    if(ch.ret){try{ch.ret.disconnect()}catch(e){}chans.forEach(x=>{try{x.on.disconnect(ch.ret)}catch(e){}});try{tbBus.disconnect(ch.tbIn)}catch(e){}try{cmBus.disconnect(ch.ret)}catch(e){}try{songBus.disconnect(ch.ret)}catch(e){}try{cueBus.disconnect(ch.ret)}catch(e){}}
     try{ch.call&&ch.call.close()}catch(e){}
     if(ch.el)ch.el.srcObject=null;
     if(ch.stream)ch.stream.getTracks().forEach(t=>t.stop());
@@ -1061,7 +1065,7 @@ function studioMain(){
     if($('monSink').value==='off')toast('試聴を聞くには「モニター出力」を選んでください');
     updateMonitor();renderTracks();
   }
-  $('bgmStop').onclick=()=>stopBgm();
+  $('bgmStop').onclick=()=>{if(typeof cueRun!=='undefined'&&cueRun)stopCue();stopBgm()};
   $('duck').onclick=()=>{manualDuck=!manualDuck;$('duck').classList.toggle('on',manualDuck)};
 
   /* ----- CM ----- */
@@ -1287,14 +1291,59 @@ function studioMain(){
     const cnt={};[...M.posts.values()].forEach(x=>{if(x.status==='done')cnt[x.rn]=(cnt[x.rn]||0)+1});
     const rk=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10);
     $('vRankList').textContent=rk.length?rk.map(([n,c],i)=>`${i+1}位 ${n}（${c}通）`).join('　'):'まだ「読んだ」のメールはありません';
-    $('vApi').textContent=location.origin+'/api/venue';
+    $('vApi').textContent=location.origin+'/api/venue';renderVCorner();
     ['vSe1','vSe2'].forEach((sid,k)=>{const sel=$(sid),key='rr-'+sid,cur=store.get(key,'');if(sel.options.length!==pads.length+1){sel.innerHTML='<option value="">鳴らさない</option>';pads.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;sel.appendChild(o)})}
-      let v=cur;if(!padById(v)){const auto=pads.find(x=>k?/読み終|本文|おわり|終わり/.test(x.name):/名前|呼/.test(x.name));v=auto?auto.id:''}sel.value=v;sel.onchange=()=>store.set(key,sel.value)});
+      let v=cur;if(!padById(v)){const re=k?/読み終|本文|おわり|終わり/:/名前|呼/;const auto=pads.find(x=>re.test(x.name)&&/お便り|おたより/.test(x.name))||pads.find(x=>re.test(x.name));v=auto?auto.id:''}sel.value=v;sel.onchange=()=>store.set(key,sel.value)});
   }
+  // コーナーごとの効果音：手で選んだもの＞名前が合うSE＞共通
+  let vcSig='';const vcMap=()=>{try{return JSON.parse(store.get('rr-vseC','{}'))||{}}catch(e){return {}}};
+  const normJ=t=>String(t||'').normalize('NFKC').replace(/^SE[ _-]*/i,'').replace(/[\s、。，．,.!！?？「」『』・…ー〜~_-]/g,'');
+  function autoCornerSe(c,k){
+    const cn=normJ(c.name);if(!cn)return null;
+    const want=k===1?/名前|呼/:/読み終|本文|終わり|おわり/;
+    const lcs=(a,b)=>{let best=0;for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){let k=0;while(a[i+k]&&a[i+k]===b[j+k])k++;if(k>best)best=k}return best};
+    return pads.find(p=>want.test(p.name)&&(()=>{const core=normJ(p.name.replace(want,'').replace(/お便り|おたより/,''));return core.length>=2&&(cn.includes(core)||core.includes(cn)||lcs(cn,core)>=4)})())||null;
+  }
+  function cornerSe(cornerId,k){
+    const m=vcMap()[cornerId]||{},v=m[k];
+    if(v&&v!=='auto')return v==='common'?null:padById(v);
+    const c=M.cfg&&M.cfg.corners.find(x=>x.id===cornerId);return c?autoCornerSe(c,k):null;
+  }
+  function renderVCorner(){
+    if(!M.cfg)return;const sig=JSON.stringify([M.cfg.corners.map(c=>c.id+c.name),pads.map(p=>p.id)]);if(sig===vcSig)return;vcSig=sig;
+    const box=$('vCorner');box.innerHTML='';
+    M.cfg.corners.forEach(c=>{
+      const row=document.createElement('div');row.className='lab';row.style.gridTemplateColumns='minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)';
+      row.appendChild(span(c.name,''));
+      [1,2].forEach(k=>{const sel=document.createElement('select');const a=autoCornerSe(c,k);
+        sel.innerHTML=`<option value="auto">${k===1?'①':'②'} 自動${a?'（'+a.name.replace(/</g,'')+'）':'（共通）'}</option><option value="common">${k===1?'①':'②'} 共通</option>`;
+        pads.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=(k===1?'① ':'② ')+p.name;sel.appendChild(o)});
+        sel.value=(vcMap()[c.id]||{})[k]||'auto';
+        sel.onchange=()=>{const m=vcMap();m[c.id]=m[c.id]||{};m[c.id][k]=sel.value;store.set('rr-vseC',JSON.stringify(m))};row.appendChild(sel)});
+      box.appendChild(row);
+    });
+  }
+  // ②が曲のとき：サビ頭からそのまま（フェードなし）大きく流し、運営が「絞る」で下げる
+  let cueRun=null;
+  function playCue(pd){
+    stopCue(0.15);stopBgm();
+    const src=ctx.createBufferSource(),gg=g(1);src.buffer=pd.buf;src.connect(gg);gg.connect(cueBus);src.start();
+    const r={src,g:gg,t0:ctx.currentTime,pd,down:false};cueRun=r;
+    src.onended=()=>{if(cueRun===r){cueRun=null;cueUi()}};cueUi();
+  }
+  function cueDown(){const r=cueRun;if(!r)return;r.down=!r.down;const now=ctx.currentTime;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(r.down?+$('duckD').value*0.8:1,now+(r.down?1.2:0.8));cueUi()}
+  function stopCue(sec){const r=cueRun;if(!r)return;cueRun=null;const now=ctx.currentTime,f=sec==null?2.5:sec;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(0,now+f);try{r.src.stop(now+f+0.05)}catch(e){}cueUi()}
+  function cueUi(){
+    const r=cueRun;$('vCue').classList.toggle('hide',!r);if(!r)return;
+    $('vCueName').textContent=r.pd.name.replace(/読み終わり|読み終り/,'').trim();$('vCueDown').textContent=r.down?'曲を戻す':'曲を絞る';$('vCueDown').classList.toggle('on',r.down);
+    $('vCueRem').textContent='残り '+mmss(r.pd.buf.duration-(ctx.currentTime-r.t0));
+  }
+  $('vCueDown').onclick=cueDown;$('vCueOut').onclick=()=>stopCue();
+  setInterval(()=>{if(cueRun)cueUi()},500);
   async function setVenue(phase){
     const p=phase==='name'||phase==='body'?vTargetPost():null;
     if((phase==='name'||phase==='body')&&!p){toast('会場に出すメールがありません（出演者にメールを開いてもらってください）',true);return}
-    const se=phase==='name'?$('vSe1').value:phase==='body'?$('vSe2').value:'';const pd=padById(se);if(pd)playSe(pads.indexOf(pd));
+    const k=phase==='name'?1:phase==='body'?2:0;let pd=k&&p?cornerSe(p.corner,k):null;if(!pd&&k)pd=padById(k===1?$('vSe1').value:$('vSe2').value);if(pd){if(pd.buf.duration>20)playCue(pd);else playSe(pads.indexOf(pd))}
     vPhase=phase;vId=p?p.id:0;renderVenue();
     try{await mapi('admin/venue',{phase,id:vId})}catch(e){toast('会場画面に送れませんでした',true)}
   }
@@ -1600,8 +1649,8 @@ function studioMain(){
     if(dm){playSe((+dm[1]+9)%10);return}
     const k=e.key.toLowerCase();
     if(k==='escape')stopSe();
-    else if(k==='d')$('duck').click();
-    else if(k==='b')stopBgm();
+    else if(k==='d'){if(cueRun)cueDown();else $('duck').click()}
+    else if(k==='b'){if(cueRun)stopCue();else stopBgm()}
     else if(k==='m')addMarker();
     else if(k==='n')rdNext();
     else if(k==='t')tbOn();
