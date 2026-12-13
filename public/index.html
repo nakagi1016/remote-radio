@@ -465,6 +465,16 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 .rdr .bd{white-space:pre-wrap;word-break:break-word;line-height:1.6;font-size:var(--msz,24px)}
 .rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:52px}
 .rbt button.cur{outline:3px solid var(--yel)}
+.rbt2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.rbt2 button{min-height:60px;font-size:17px;font-weight:900}
+.tmhint{font-size:13px;color:var(--mut);text-align:center}
+.tsw{position:relative;border-radius:10px;overflow:hidden}
+.tsw .bg{position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;font-weight:900;font-size:18px;color:#fff;background:var(--red)}
+.tsw .bg.l{justify-content:flex-end;background:#555}
+.tsw .mc{position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;transition:transform .18s ease}
+.tsw .mc.drag{transition:none}
+.tsw .mc .bd{max-height:none;cursor:default;font-size:16px;line-height:1.55}
+.tsw .mc .rbtn{min-height:52px;font-size:17px;font-weight:900;background:var(--red);border-color:var(--red);color:#fff;width:100%}
+.tsw .mc .rbtn.now{background:var(--yel);border-color:var(--yel);color:#111}
 #talent.mailing #cue{font-size:20px;padding:10px}
 #tNotif{position:fixed;left:10px;right:10px;top:calc(84px + env(safe-area-inset-top));z-index:9;max-width:540px;margin:0 auto;background:#fff;color:#111;border-radius:16px;padding:14px 16px 14px 18px;font-size:26px;font-weight:900;line-height:1.25;border-left:10px solid var(--yel);box-shadow:0 14px 40px #000a;animation:drop .35s cubic-bezier(.2,1.4,.4,1)}
 #tNotif small{display:block;font-size:11px;color:#666;font-weight:700;margin-bottom:2px}
@@ -543,8 +553,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
           <div class="mut" id="trMeta"></div>
           <div class="bd" id="trBody"></div>
         </div>
-        <div class="rbt"><button data-st="pick">候補</button><button data-st="adopt">採用</button><button data-st="ng">ボツ</button><button data-st="done" class="pri">読んだ</button></div>
-        <div class="rbt"><button id="trBack">一覧に戻る</button><button id="trNext">次の採用メール</button><button id="trSm">文字−</button><button id="trLg">文字＋</button></div>
+        <div class="rbt2"><button id="trBack">採用一覧に戻る</button><button id="trDone" class="pri">読み終わった</button></div>
       </div>
     </div>
     </div>
@@ -1914,23 +1923,44 @@ function talentMain(){
     const C=$('tmCorners');C.innerHTML='';
     [{id:'all',name:'すべて'}].concat(TM.cfg.corners).forEach(c=>{const n=all.filter(p=>p.status==='new'&&(c.id==='all'||p.corner===c.id)).length;const b=tbtn(c.name,()=>{TM.corner=c.id;renderT()},TM.corner===c.id?'on':'');if(n){const i=document.createElement('i');i.textContent=n;b.appendChild(i)}C.appendChild(b)});
     const F=$('tmFilters');F.innerHTML='';
-    ['new','pick','adopt','done','ng'].forEach(k=>{const n=all.filter(p=>inC(p)&&p.status===k).length;F.appendChild(tbtn(`${TST[k]} ${n}`,()=>{TM.filter=k;renderT()},TM.filter===k?'on':''))});
+    if(TM.filter!=='adopt')TM.filter='new';
+    ['new','adopt'].forEach(k=>{const n=all.filter(p=>inC(p)&&p.status===k).length;F.appendChild(tbtn(`${TST[k]} ${n}`,()=>{TM.filter=k;renderT()},TM.filter===k?'on':''))});
+    const ad=TM.filter==='adopt';
     let list=all.filter(p=>inC(p)&&p.status===TM.filter);
-    list.sort(TM.filter==='adopt'?(a,b)=>a.ord-b.ord:(a,b)=>b.created-a.created);
+    list.sort(ad?(a,b)=>a.ord-b.ord:(a,b)=>a.created-b.created);
     const L=$('tmList');L.innerHTML='';
-    if(!list.length)L.innerHTML=`<p class="mut">${TM.filter==='adopt'?'まだ採用したメールはありません。未読から開いて「採用」を押すと、ここに読む順で並びます。':'ここに当てはまるメールはありません。'}</p>`;
-    list.slice(0,150).forEach((p,i)=>{
+    if(!list.length){L.innerHTML=`<p class="mut">${ad?'まだ採用したメールはありません。未読のメールを右にスワイプすると、ここに読む順で並びます。':'未読のメールはありません。'}</p>`;return}
+    L.appendChild(tspan(ad?'「読む」で、そのメールをスタジオに準備します。左にスワイプで未読に戻せます':'右にスワイプで採用','tmhint'));
+    list.slice(0,200).forEach((p,i)=>{
+      const w=document.createElement('div');w.className='tsw';
+      const bg=document.createElement('div');bg.className='bg'+(ad?' l':'');bg.textContent=ad?'未読に戻す':'採用';w.appendChild(bg);
       const d=document.createElement('div');d.className='mc st-'+p.status;
       const hd=document.createElement('div');hd.className='hd';
-      hd.append(tspan((TM.filter==='adopt'?`${i+1}. `:'')+p.rn),tspan(tCorner(p.corner),'tag'));
-      if(p.by&&p.status!=='new')hd.appendChild(tspan(`${TST[p.status]}：${p.by}`,'mut'));
+      hd.append(tspan((ad?`${i+1}. `:'')+p.rn),tspan(tCorner(p.corner),'tag'));
+      const meta=[p.area,p.age&&(/^\d+$/.test(p.age)?p.age+'歳':p.age)].filter(Boolean).join('・');if(meta)hd.appendChild(tspan(meta,'mut'));
       hd.firstChild.style.fontWeight='900';d.appendChild(hd);
-      if(p.reading&&p.reading!==name)d.appendChild(tspan(`${p.reading}さんが開いています`,'rd'));
       const bd=document.createElement('div');bd.className='bd';bd.textContent=p.disp||p.body;d.appendChild(bd);
-      d.onclick=()=>openReader(p);L.appendChild(d);
+      if(ad){const b=tbtn(p.reading?'準備中（もう一度押すと開く）':'読む',e=>{e.stopPropagation();openReader(p)},'rbtn'+(p.reading?' now':''));d.appendChild(b)}
+      swipe(d,ad?-1:1,()=>{
+        if(ad)tset(p,{status:'new',by:name,reading:''});else tset(p,{status:'adopt',by:name,ord:Date.now()});
+        renderT();tPollCount();
+      });
+      w.appendChild(d);L.appendChild(w);
     });
   }
+  function swipe(el,dir,done){
+    let x0=null,y0=0,dx=0,lock=null;
+    el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;x0=e.clientX;y0=e.clientY;dx=0;lock=null;el.classList.add('drag')});
+    el.addEventListener('pointermove',e=>{if(x0==null)return;const mx=e.clientX-x0,my=e.clientY-y0;
+      if(lock==null&&(Math.abs(mx)>8||Math.abs(my)>8)){lock=Math.abs(mx)>Math.abs(my)?'x':'y';if(lock==='x')try{el.setPointerCapture(e.pointerId)}catch(_){}}
+      if(lock!=='x')return;dx=dir>0?Math.max(0,mx):Math.min(0,mx);el.style.transform=`translateX(${dx}px)`});
+    const end=()=>{if(x0==null)return;x0=null;el.classList.remove('drag');
+      if(lock==='x'&&Math.abs(dx)>Math.min(110,el.offsetWidth*.3)){el.style.transform=`translateX(${dir*el.offsetWidth}px)`;setTimeout(done,170)}else el.style.transform=''};
+    el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  }
+  function tPollCount(){const v=[...TM.posts.values()],n=v.filter(p=>p.status==='new').length,a=v.filter(p=>p.status==='adopt').length;$('tMailN').textContent=(n||a)?`未読${n} 採用${a}`:''}
   function openReader(p){
+    TM.posts.forEach(q=>{if(q!==p&&q.reading===name)tset(q,{reading:''})});
     TM.open=p;tset(p,{reading:name});
     $('tmBrowse').classList.add('hide');$('tReader').classList.remove('hide');
     $('trCorner').textContent=tCorner(p.corner);$('trRn').textContent='ラジオネーム　'+p.rn;
@@ -1938,19 +1968,11 @@ function talentMain(){
     $('trBody').textContent=p.disp||p.body;$('trBody').parentElement.style.setProperty('--msz',TM.size+'px');
     paintReaderState();window.scrollTo(0,0);
   }
-  function paintReaderState(){const p=TM.open;if(!p)return;document.querySelectorAll('#tReader [data-st]').forEach(b=>b.classList.toggle('cur',b.dataset.st===p.status))}
-  function closeReader(){if(TM.open)tset(TM.open,{reading:''});TM.open=null;$('tReader').classList.add('hide');$('tmBrowse').classList.remove('hide');renderT()}
-  document.querySelectorAll('#tReader [data-st]').forEach(b=>b.onclick=()=>{
-    const p=TM.open;if(!p)return;const st=b.dataset.st;const patch={status:st,by:name};if(st==='done'||st==='ng')patch.reading='';
-    if(st==='adopt'&&p.status!=='adopt')patch.ord=Date.now();
-    tset(p,patch);paintReaderState();
-    if(st==='done'||st==='ng'){const nx=nextAdopt(p);if(st==='done'&&nx)openReader(nx);else closeReader()}
-  });
-  function nextAdopt(cur){return [...TM.posts.values()].filter(p=>p.status==='adopt'&&p!==cur&&(TM.corner==='all'||p.corner===TM.corner)).sort((a,b)=>a.ord-b.ord)[0]}
-  $('trBack').onclick=closeReader;
-  $('trNext').onclick=()=>{const nx=nextAdopt(TM.open);if(nx){if(TM.open)tset(TM.open,{reading:''});openReader(nx)}else{$('trNext').textContent='採用メールはもうありません';setTimeout(()=>$('trNext').textContent='次の採用メール',1500)}};
-  const resize=d=>{TM.size=Math.max(16,Math.min(44,TM.size+d));store.set('rr-msize',TM.size);$('trBody').parentElement.style.setProperty('--msz',TM.size+'px')};
-  $('trSm').onclick=()=>resize(-3);$('trLg').onclick=()=>resize(3);
+  function paintReaderState(){}
+  function showList(){TM.open=null;$('tReader').classList.add('hide');$('tmBrowse').classList.remove('hide');TM.filter='adopt';renderT()}
+  function closeReader(){showList()}
+  $('trBack').onclick=()=>showList();
+  $('trDone').onclick=()=>{const p=TM.open;if(!p)return;tset(p,{status:'done',by:name,reading:''});tPollCount();showList()};
   $('tNotif').onclick=()=>$('tNotif').classList.add('hide');
   $('tsHere').onclick=()=>{const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})};
   function setView(v){const b=document.querySelector(`#tSeg button[data-v="${v}"]`);if(b)b.click()}

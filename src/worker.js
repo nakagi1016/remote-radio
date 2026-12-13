@@ -189,7 +189,7 @@ export class Board extends DurableObject {
       const ip = request.headers.get("CF-Connecting-IP") || "";
       const now = Date.now(), list = (this.hits.get(ip) || []).filter((t) => now - t < 600000);
       const rk = "rn:" + rn, rl = (this.hits.get(rk) || []).filter((t) => now - t < 600000);
-      if (list.length >= 60 || rl.length >= 8) return err("送信が多すぎます。少し時間をおいてください", 429);
+      if (list.length >= 300 || rl.length >= 8) return err("送信が多すぎます。少し時間をおいてください", 429);
       list.push(now); this.hits.set(ip, list); rl.push(now); this.hits.set(rk, rl);
       this.sql.exec("INSERT INTO posts(corner,rn,body,area,age,created,updated,ip) VALUES(?,?,?,?,?,?,?,?)", corner.id, rn, text, clip(body.area, 20).trim(), clip(body.age, 10).trim(), now, now, (await sha256(ip)).slice(0, 12));
       return ok({ ok: true });
