@@ -1335,6 +1335,7 @@ function studioMain(){
   function autoCornerSe(c,k){
     const cn=normJ(c.name);if(!cn)return null;
     const want=k===1?/名前|呼/:/読み終|本文|終わり|おわり/;
+    if(/ふつ|普通|ふつおた/.test(c.name)){const f=pads.find(p=>want.test(p.name)&&/お便り|おたより/.test(p.name)&&!/街|健作/.test(p.name));if(f)return f}
     const lcs=(a,b)=>{let best=0;for(let i=0;i<a.length;i++)for(let j=0;j<b.length;j++){let k=0;while(a[i+k]&&a[i+k]===b[j+k])k++;if(k>best)best=k}return best};
     return pads.find(p=>want.test(p.name)&&(()=>{const core=normJ(p.name.replace(want,'').replace(/お便り|おたより/,''));return core.length>=2&&(cn.includes(core)||core.includes(cn)||lcs(cn,core)>=4)})())||null;
   }
