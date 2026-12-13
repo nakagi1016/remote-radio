@@ -429,6 +429,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 @keyframes drop{from{transform:translateY(-40px);opacity:0}}@keyframes shrink{to{transform:scaleX(0)}}
 #tCurScript{background:#1c1e23;border:1px solid var(--ln);border-left:5px solid #ff8a65;border-radius:14px;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-size:19px;line-height:1.65;max-height:42vh;overflow:auto}
 #tsList{display:grid;gap:10px}
+.tshere{position:fixed;right:14px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:4;border-radius:99px;background:#ff8a65;color:#111;border-color:#ff8a65;box-shadow:0 6px 20px #0008}
 .tsi{background:#1c1e23;border:1px solid var(--ln);border-radius:14px;padding:12px 14px}
 .tsi h3{margin:0 0 6px;font-size:15px;display:flex;gap:8px;align-items:center}
 .tsi h3 .k{font-size:11px;background:var(--ln);border-radius:99px;padding:1px 8px;font-weight:700}
@@ -477,7 +478,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
           </div>
         </details>
       </div>
-    <div id="tScriptView" class="hide" style="display:grid;gap:10px"><div id="tsList"></div></div>
+    <div id="tScriptView" class="hide" style="display:grid;gap:10px"><div id="tsList"></div><button id="tsHere" class="tshere">いまここへ</button></div>
     <div id="tMailView" class="hide" style="display:grid;gap:10px">
       <div id="tmBrowse" style="display:grid;gap:8px">
         <div class="mtabs" id="tmCorners"></div>
@@ -500,7 +501,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="meter"><i id="tMeter"></i></div>
       <div class="row2">
         <button id="cough">カフ</button>
-        <div class="seg" id="tSeg"><button data-v="live" class="on">本番</button><button data-v="script">台本</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
+        <div class="seg" id="tSeg"><button data-v="live">本番</button><button data-v="script" class="on">台本</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
       </div>
     </div></div>
   </div>
@@ -1513,7 +1514,7 @@ function talentMain(){
     name=$('tName').value.trim()||'出演者';store.set('rr-name',name);
     try{await getMic()}catch(e){warn('マイクの使用を許可してください（ブラウザの設定から許可できます）');return}
     if(actx)actx.resume();
-    $('tSetup').classList.add('hide');$('tLive').classList.remove('hide');
+    $('tSetup').classList.add('hide');$('tLive').classList.remove('hide');setView(TM.view);
     $('tRetEl').play().catch(()=>{});
     keepAwake();
     const be=await backend();
@@ -1604,8 +1605,8 @@ function talentMain(){
     else if(d.t==='bkcfg'){d.on?startBk():stopBk()}
     else if(d.t==='script'){TS=Array.isArray(d.items)?d.items:[];paintCurScript();if(TM.view==='script')renderScript()}
     else if(d.t==='notif'){showNotif(d.text||'')}
-    else if(d.t==='seg'){const changed=!tSeg||!tSeg.cur||!d.cur||tSeg.cur.id!==d.cur.id;tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg();paintCurScript();if(TM.view==='script'){renderScript();if(changed){const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})}}if(d.cur&&d.cur.kind!=='mail'&&TM.view==='mail'&&!TM.open)setView('live')}
-    else if(d.t==='mailFocus'){if(typeof TM!=='undefined'){TM.corner=String(d.corner||'all');if(TM.filter==='done'||TM.filter==='ng')TM.filter='new';setView('mail');if(!TM.open)renderT()}}
+    else if(d.t==='seg'){const changed=!tSeg||!tSeg.cur||!d.cur||tSeg.cur.id!==d.cur.id;tSeg=d;tSeg.off=(+d.now||Date.now())-Date.now();paintSeg();paintCurScript();if(TM.view==='script'){const y=window.scrollY;renderScript();window.scrollTo(0,y)}}
+    else if(d.t==='mailFocus'){if(typeof TM!=='undefined'){TM.corner=String(d.corner||'all');if(TM.filter==='done'||TM.filter==='ng')TM.filter='new';if(TM.view==='mail'&&!TM.open)renderT()}}
     else if(d.t==='mailCast')onMailCast(String(d.token||''))
     else if(d.t==='kick'){stopped=true;status('終了','スタジオが接続を終えました');cleanup()}
   }
@@ -1637,7 +1638,7 @@ function talentMain(){
   $('tBkSave').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(bk.all,{type:bk.mime||'audio/webm'}));a.download=`${stamp()}_${safeName(name)}_スマホ録音.${extOf(bk.mime)}`;document.body.appendChild(a);a.click();a.remove()};
   /* ----- メール（出演者が選んで読む） ----- */
   const TST={new:'未読',pick:'候補',adopt:'採用',done:'読んだ',ng:'ボツ'};
-  const TM={cast:'',posts:new Map(),since:0,cfg:null,corner:'all',filter:'new',open:null,timer:null,view:'live',size:+store.get('rr-msize','24')||24};
+  const TM={cast:'',posts:new Map(),since:0,cfg:null,corner:'all',filter:'new',open:null,timer:null,view:'script',size:+store.get('rr-msize','24')||24};
   const tspan=(t,c)=>{const e=document.createElement('span');e.textContent=t;if(c)e.className=c;return e};
   const tbtn=(t,fn,c)=>{const b=document.createElement('button');b.textContent=t;if(c)b.className=c;b.onclick=fn;return b};
   async function tapi(path,body){
@@ -1701,6 +1702,7 @@ function talentMain(){
   const resize=d=>{TM.size=Math.max(16,Math.min(44,TM.size+d));store.set('rr-msize',TM.size);$('trBody').parentElement.style.setProperty('--msz',TM.size+'px')};
   $('trSm').onclick=()=>resize(-3);$('trLg').onclick=()=>resize(3);
   $('tNotif').onclick=()=>$('tNotif').classList.add('hide');
+  $('tsHere').onclick=()=>{const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center',behavior:'smooth'})};
   function setView(v){const b=document.querySelector(`#tSeg button[data-v="${v}"]`);if(b)b.click()}
   document.querySelectorAll('#tSeg button').forEach(b=>b.onclick=()=>{
     TM.view=b.dataset.v;document.querySelectorAll('#tSeg button').forEach(x=>x.classList.toggle('on',x===b));
@@ -1708,7 +1710,7 @@ function talentMain(){
     $('tLiveMain').classList.toggle('hide',v!=='live');$('tMailView').classList.toggle('hide',!m);$('tScriptView').classList.toggle('hide',v!=='script');
     paintCurScript();
     if(m&&!TM.open)renderT();
-    if(v==='script'){renderScript();const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center'})}
+    if(v==='script'){renderScript();if(!TS.seen){TS.seen=1;const c=document.querySelector('.tsi.cur');if(c)c.scrollIntoView({block:'center'})}}
   });
 
   let coughOn=false;
