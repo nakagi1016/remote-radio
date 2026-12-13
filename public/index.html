@@ -258,7 +258,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <details class="more"><summary>BGMの設定</summary>
       <div class="row" style="margin:6px 0"><button id="addBgm">曲を追加</button><input type="file" id="bgmFile" accept="audio/*" multiple class="hide"></div>
       <div class="lab"><span>BGM音量</span><input type="range" id="bgmVol" min="0" max="1" step="0.01" value="0.5"><output id="bgmVolO"></output></div>
-      <div class="lab"><span>②の曲の音量</span><input type="range" id="cueVol" min="0" max="1" step="0.01" value="0.35"><output id="cueVolO"></output></div>
+      <div class="lab"><span>②の曲の音量</span><input type="range" id="cueVol" min="0" max="1" step="0.01" value="0.9"><output id="cueVolO"></output></div>
       <div class="lab"><span>フェード</span><input type="range" id="fadeT" min="0" max="6" step="0.5" value="1.5"><output id="fadeTO"></output></div>
       <div class="lab"><span>下げる量</span><input type="range" id="duckD" min="0.05" max="0.8" step="0.01" value="0.28"><output id="duckDO"></output></div>
       <label class="row mut" style="margin:4px 0"><input type="checkbox" id="autoDuck"> しゃべっている間はBGMを自動で下げる</label>
@@ -753,7 +753,7 @@ function studioMain(){
     limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;
     mAn=ctx.createAnalyser();mAn.fftSize=1024;recDest=ctx.createMediaStreamDestination();
     master.connect(limiter);limiter.connect(ctx.destination);limiter.connect(mAn);limiter.connect(recDest);
-    cmBus=g(1);cmBus.connect(master);songBus=g(1);songBus.connect(master);cueBus=g(0.35);cueBus.connect(master);
+    cmBus=g(1);cmBus.connect(master);songBus=g(1);songBus.connect(master);cueBus=g(0.9);cueBus.connect(master);
     bgmBus=g(0.5);bgmDuck=g(1);bgmBus.connect(bgmDuck);bgmDuck.connect(master);
     seBus=g(0.9);seBus.connect(master);
     echoIn=g(1);echoDelay=ctx.createDelay(1.5);echoFb=g(0.45);echoOut=g(0.6);
@@ -785,6 +785,7 @@ function studioMain(){
     buildGraph();await ctx.resume();
     $('startPane').classList.add('hide');
     bindRange('bgmVol',fmtPct,v=>bgmBus.gain.setTargetAtTime(v,ctx.currentTime,0.03));
+    if(!store.get('rr-cueV2',null)){try{localStorage.removeItem('rr-r-cueVol')}catch(e){}store.set('rr-cueV2','1')}
     bindRange('cueVol',fmtPct,v=>cueBus.gain.setTargetAtTime(v,ctx.currentTime,0.03));
     bindRange('seVol',fmtPct,v=>seBus.gain.value=v);
     bindRange('cmVol',fmtPct,v=>cmBus.gain.value=v);
