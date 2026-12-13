@@ -1080,10 +1080,14 @@ function studioMain(){
     src.onended=()=>{if(cur&&cur.src===src){cur=null;renderTracks()}};
     renderTracks();
   }
+  // 漸近して消えるフェード：はじめはしっかり下がり、最後は小さい音のままゆっくり消える
+  function softFade(gp,f){const now=ctx.currentTime,v0=gp.value,n=64,k=4.5,L=Math.max(0.05,f*1.5),c=new Float32Array(n);
+    for(let i=0;i<n;i++){const x=i/(n-1);c[i]=v0*(Math.exp(-k*x)-Math.exp(-k))/(1-Math.exp(-k))}
+    gp.cancelScheduledValues(now);gp.setValueAtTime(v0,now);try{gp.setValueCurveAtTime(c,now+0.005,L)}catch(e){gp.linearRampToValueAtTime(0,now+L)}return now+L+0.05}
   function stopBgm(keep){
     if(!cur)return;const fade=+$('fadeT').value,c=cur,now=ctx.currentTime;cur=null;
-    c.g.gain.cancelScheduledValues(now);c.g.gain.setValueAtTime(c.g.gain.value,now);c.g.gain.linearRampToValueAtTime(0,now+fade+0.01);
-    try{c.src.stop(now+fade+0.05)}catch(e){}
+    const end=softFade(c.g.gain,fade+0.01);
+    try{c.src.stop(end)}catch(e){}
     if(!keep)renderTracks();
   }
   function togglePreview(t){
@@ -1368,7 +1372,7 @@ function studioMain(){
     src.onended=()=>{if(cueRun===r){cueRun=null;cueUi()}};cueUi();
   }
   function cueDown(){const r=cueRun;if(!r)return;r.down=!r.down;const now=ctx.currentTime;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(r.down?+$('duckD').value*0.8:1,now+(r.down?1.2:0.8));cueUi()}
-  function stopCue(sec){const r=cueRun;if(!r)return;cueRun=null;const now=ctx.currentTime,f=sec==null?Math.max(1.5,+$('fadeT').value||0):sec;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(0,now+f);try{r.src.stop(now+f+0.05)}catch(e){}cueUi()}
+  function stopCue(sec){const r=cueRun;if(!r)return;cueRun=null;const now=ctx.currentTime,f=sec==null?Math.max(1.5,+$('fadeT').value||0):sec;const end=softFade(r.g.gain,f);try{r.src.stop(end)}catch(e){}cueUi()}
   function cueUi(){
     const r=cueRun;$('vCue').classList.toggle('hide',!r);if(!r){$('duck').classList.toggle('on',manualDuck);return}
     $('vCueName').textContent=r.pd.name.replace(/読み終わり|読み終り/,'').trim();$('vCueDown').textContent=r.down?'曲を戻す':'曲を絞る';$('vCueDown').classList.toggle('on',r.down);$('duck').classList.toggle('on',r.down);
