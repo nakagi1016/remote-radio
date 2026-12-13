@@ -217,7 +217,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   @media(max-width:760px){.rdrow{grid-template-columns:2em 1fr auto}.rdrow .k,.rdrow .pl{display:none}.rde{grid-template-columns:1fr 1fr}}
   </style>
       <div class="pn" id="rdPn">
-    <div class="mtop"><h2 style="margin:0">進行表</h2><div class="row"><button id="rdNext" class="pri">次へ進む <kbd>N</kbd></button><button id="rdEdit">編集</button><button id="rdReset">最初に戻す</button></div></div>
+    <div class="mtop"><h2 style="margin:0">進行表</h2><div class="row" style="gap:6px"><span class="mut">開始</span><input type="time" id="rdStartAt" style="width:7.5em;min-height:36px;padding:2px 6px"><label class="row mut" style="flex-wrap:nowrap"><input type="checkbox" id="rdJiho"> 時報で始める</label></div><div class="row"><button id="rdNext" class="pri">次へ進む <kbd>N</kbd></button><button id="rdEdit">編集</button><button id="rdReset">最初に戻す</button></div></div>
     <div id="rdNow"></div>
     <div id="rdList" class="rdl"></div>
     <div id="rdEditBox" class="hide" style="display:grid;gap:6px;margin-top:8px"></div>
@@ -1294,6 +1294,24 @@ function studioMain(){
     sendSeg();renderRD();
   }
   function rdNext(){goSeg(RD.cur+1)}
+  // 時報：「ポーン」（音の頭から3秒後）がちょうど開始時刻に鳴るように流し、その瞬間に進行表を始める
+  const JIHO_LEAD=3.0;let jihoArmed=null;
+  $('rdStartAt').value=store.get('rr-startAt','');$('rdJiho').checked=store.get('rr-jiho','1')==='1';
+  $('rdStartAt').onchange=()=>{store.set('rr-startAt',$('rdStartAt').value);jihoArmed=null};
+  $('rdJiho').onchange=()=>store.set('rr-jiho',$('rdJiho').checked?'1':'0');
+  const jihoPad=()=>pads.find(x=>/時報/.test(x.name));
+  function startEpoch(){const v=$('rdStartAt').value;if(!v)return null;const [h,m]=v.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d.getTime()<Date.now()-6*3600e3)d.setDate(d.getDate()+1);return d.getTime()}
+  function jihoTick(){
+    if(!ctx||!$('rdJiho').checked)return;const T=startEpoch();if(!T||jihoArmed===T)return;
+    const now=Date.now(),fire=T-JIHO_LEAD*1000;
+    if(now<fire-1500||now>T-200)return;
+    const p=jihoPad();if(!p){jihoArmed=T;toast('「時報」という名前の効果音がないので、時報は鳴らせません',true);return}
+    jihoArmed=T;const delay=Math.max(0,(fire-now)/1000);
+    const src=ctx.createBufferSource();src.buffer=p.buf;src.connect(seBus);src.start(ctx.currentTime+delay,Math.max(0,(now-fire)/1000));
+    setTimeout(()=>{if(RD.cur<0)goSeg(0);progStart=Date.now();store.set('rr-pstart',progStart);renderProgBtn();toast('本番スタート')},Math.max(0,T-now));
+    toast('時報を流します');
+  }
+  setInterval(jihoTick,200);
   $('rdNext').onclick=rdNext;
   $('rdReset').onclick=()=>{if(!confirm('進行表を最初（始まる前）に戻しますか？'))return;if(songRun)stopSong();RD.cur=-1;RD.segStart=null;RD.actual={};saveRD();sendSeg();renderRD()};
   $('rdEdit').onclick=()=>{rdEditing=!rdEditing;$('rdEdit').textContent=rdEditing?'編集を終える':'編集';$('rdEdit').classList.toggle('on',rdEditing);renderRD()};
@@ -1335,7 +1353,7 @@ function studioMain(){
     if(!cur){
       const tot=RD.items.reduce((a,it)=>a+plannedSec(it),0);
       N.innerHTML='';N.append(Object.assign(document.createElement('div'),{}),Object.assign(document.createElement('b'),{className:'num'}));
-      N.firstChild.append(span(RD.cur===-1&&RD.segStart===null&&Object.keys(RD.actual).length?'進行表は終わりました':'本番前','t'),document.createElement('br'),span(`全${RD.items.length}項目・予定 合計${mmss(tot)}。「次へ進む」で1つ目が始まります`,'sub'));
+      const T0=startEpoch();N.firstChild.append(span(RD.cur===-1&&RD.segStart===null&&Object.keys(RD.actual).length?'進行表は終わりました':T0&&T0>Date.now()?`本番まで ${mmss((T0-Date.now())/1000)}`:'本番前','t'),document.createElement('br'),span(T0&&$('rdJiho').checked?`${$('rdStartAt').value}ちょうどに時報の「ポーン」が鳴り、1つ目の項目が始まります（${jihoPad()?'時報の音あり':'⚠時報の音がありません'}）`:`全${RD.items.length}項目・予定 合計${mmss(tot)}。「次へ進む」で1つ目が始まります`,'sub'));
       return;
     }
     const el=(Date.now()-RD.segStart)/1000,pl=plannedSec(cur),rem=pl-el;
