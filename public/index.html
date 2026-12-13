@@ -275,6 +275,9 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     </div>
       <style>
   .mtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px}
+  #venueBox{background:#0b0c0e;border:1px solid #ff7eb655;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .vtarget{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.vtarget b{font-size:16px}
+  #vPhase.on{background:#ff7eb6;color:#111}
   .mgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;margin-top:8px}
   #mailList,#mailAdopt{max-height:560px;overflow:auto;padding-right:4px}
   .crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:6px;align-items:center}
@@ -282,6 +285,18 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   </style>
       <div class="pn" id="mailPn">
     <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
+    <div id="venueBox" class="hide">
+      <div class="vtarget"><span class="mut">会場に出すメール</span><b id="vTarget">（出演者が開いているメール）</b><span class="tag" id="vPhase">表示なし</span></div>
+      <div class="row" style="margin:6px 0"><button id="vName" class="pri">① 名前を出す</button><button id="vBody" class="pri">② 本文を出す</button><button id="vClear">消す</button><button id="vRank">ランキング</button></div>
+      <details><summary>会場画面の設定（効果音・ランキング・連携アドレス）</summary>
+        <div style="display:grid;gap:6px;margin-top:6px">
+          <div class="lab" style="grid-template-columns:8em minmax(0,1fr)"><span>①の効果音</span><select id="vSe1"></select></div>
+          <div class="lab" style="grid-template-columns:8em minmax(0,1fr)"><span>②の効果音</span><select id="vSe2"></select></div>
+          <div class="mut">読まれた数ランキング</div><div id="vRankList" class="mut"></div>
+          <div class="row"><span class="mut">会場画面が読みに行くアドレス</span><b id="vApi" style="word-break:break-all;font-size:12px"></b><button id="vApiCopy">コピー</button></div>
+        </div>
+      </details>
+    </div>
     <div id="mailLogin" class="hide" style="display:grid;gap:8px;max-width:460px">
       <p class="mut" id="mailLoginMsg" style="margin:0"></p>
       <div class="row" style="flex-wrap:nowrap"><input type="text" id="mailKey" autocomplete="off" placeholder="合言葉"><button id="mailKeyGo" class="pri" style="flex:none">決定</button></div>
@@ -1235,6 +1250,37 @@ function studioMain(){
   $('mailFormCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('mailFormUrl').textContent);toast('投稿フォームのアドレスをコピーしました')}catch(e){toast('コピーできませんでした',true)}};
   mailInit();
 
+  /* ----- 会場画面との連携 ----- */
+  let vPhase='none',vId=0;
+  function vTargetPost(){
+    const all=[...M.posts.values()];
+    const rd=all.filter(p=>p.reading).sort((a,b)=>b.updated-a.updated)[0];
+    if(rd)return rd;
+    if(vId&&M.posts.get(vId))return M.posts.get(vId);
+    return all.filter(p=>p.status==='adopt').sort((a,b)=>a.ord-b.ord)[0]||null;
+  }
+  function renderVenue(){
+    if(!M.cfg)return;$('venueBox').classList.remove('hide');
+    const p=vTargetPost();$('vTarget').textContent=p?`${p.rn}（${cornerName(p.corner)}）${p.reading?' ← '+p.reading+'さんが開いています':''}`:'（出演者がメールを開くと、ここに出ます）';
+    $('vPhase').textContent={none:'表示なし',name:'名前を表示中',body:'本文を表示中',ranking:'ランキング表示中'}[vPhase];$('vPhase').classList.toggle('on',vPhase!=='none');
+    const cnt={};[...M.posts.values()].forEach(x=>{if(x.status==='done')cnt[x.rn]=(cnt[x.rn]||0)+1});
+    const rk=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    $('vRankList').textContent=rk.length?rk.map(([n,c],i)=>`${i+1}位 ${n}（${c}通）`).join('　'):'まだ「読んだ」のメールはありません';
+    $('vApi').textContent=location.origin+'/api/venue';
+    ['vSe1','vSe2'].forEach((sid,k)=>{const sel=$(sid),key='rr-'+sid,cur=store.get(key,'');if(sel.options.length!==pads.length+1){sel.innerHTML='<option value="">鳴らさない</option>';pads.forEach(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.name;sel.appendChild(o)})}
+      let v=cur;if(!padById(v)){const auto=pads.find(x=>k?/読み終|本文|おわり|終わり/.test(x.name):/名前|呼/.test(x.name));v=auto?auto.id:''}sel.value=v;sel.onchange=()=>store.set(key,sel.value)});
+  }
+  async function setVenue(phase){
+    const p=phase==='name'||phase==='body'?vTargetPost():null;
+    if((phase==='name'||phase==='body')&&!p){toast('会場に出すメールがありません（出演者にメールを開いてもらってください）',true);return}
+    const se=phase==='name'?$('vSe1').value:phase==='body'?$('vSe2').value:'';const pd=padById(se);if(pd)playSe(pads.indexOf(pd));
+    vPhase=phase;vId=p?p.id:0;renderVenue();
+    try{await mapi('admin/venue',{phase,id:vId})}catch(e){toast('会場画面に送れませんでした',true)}
+  }
+  $('vName').onclick=()=>setVenue('name');$('vBody').onclick=()=>setVenue('body');$('vClear').onclick=()=>setVenue('none');$('vRank').onclick=()=>setVenue('ranking');
+  $('vApiCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('vApi').textContent);toast('コピーしました')}catch(e){}};
+  setInterval(()=>{if(M.cfg)renderVenue()},1500);
+
   /* ----- 進行表 ----- */
   const KIND={talk:'トーク',mail:'メール',song:'曲',cm:'CM',end:'エンディング'};
   let RD=null;try{RD=JSON.parse(store.get('rr-rundown','null'))}catch(e){}
@@ -1292,6 +1338,7 @@ function studioMain(){
     else if(it.kind==='cm'){if(cmQ.length){startCm(cmQ.slice(),true);const id=it.id;onCmEnd=st=>{const c=RD.items[RD.cur];if(!st&&c&&c.id===id)rdNext()}}else toast('CM枠が空です。CMの欄で枠に入れてください',true)}
     else if(it.kind==='mail'&&it.corner){M.corner=it.corner;renderMail();sendAll({t:'mailFocus',corner:it.corner,title:it.title})}
     sendSeg();renderRD();
+    if(M.key)mapi('admin/seg',{seg:RD.items[RD.cur]?{title:RD.items[RD.cur].title,kind:RD.items[RD.cur].kind}:null}).catch(()=>{});
   }
   function rdNext(){goSeg(RD.cur+1)}
   // 時報：「ポーン」（音の頭から3秒後）がちょうど開始時刻に鳴るように流し、その瞬間に進行表を始める

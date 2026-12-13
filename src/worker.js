@@ -122,6 +122,26 @@ export class Board extends DurableObject {
     const ok = (o) => json(o);
     const err = (m, st) => json({ error: m }, st);
 
+    // 会場画面用（だれでも読める・書き込みはスタジオだけ）
+    if (path === "venue") {
+      const c = this.config();
+      const v = JSON.parse(this.kvGet("venue") || "{}");
+      const seg = JSON.parse(this.kvGet("seg") || "null");
+      let letter = null;
+      if (v.id && (v.phase === "name" || v.phase === "body")) {
+        const r = [...this.sql.exec("SELECT id,corner,rn,area,age,body FROM posts WHERE id=?", Number(v.id))][0];
+        if (r) letter = { id: r.id, rn: r.rn, area: r.area || "", age: r.age || "", corner: (c.corners.find((x) => x.id === r.corner) || {}).name || "", body: v.phase === "body" ? r.body : null };
+      }
+      const ranking = [...this.sql.exec("SELECT rn, COUNT(*) AS n FROM posts WHERE status='done' GROUP BY rn ORDER BY n DESC, MIN(read_at) ASC LIMIT 20")].map((x) => ({ rn: x.rn, count: x.n }));
+      const total = [...this.sql.exec("SELECT COUNT(*) AS n FROM posts")][0].n;
+      return new Response(JSON.stringify({
+        title: c.title, phase: letter ? v.phase : (v.phase === "ranking" ? "ranking" : "none"), at: v.at || 0,
+        letter, ranking, seg, total,
+        corners: c.corners.filter((x) => x.open).map(({ name, desc }) => ({ name, desc })),
+        formUrl: new URL("/post", request.url).toString(),
+      }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" } });
+    }
+
     if (path === "public") {
       const c = this.config();
       return ok({ title: c.title, corners: c.corners.filter((x) => x.open).map(({ id, name, desc }) => ({ id, name, desc })) });
@@ -166,6 +186,16 @@ export class Board extends DurableObject {
       const now = Date.now();
       const rows = [...this.sql.exec("SELECT id,corner,rn,body,area,age,created,updated,status,ord,by,reading,read_at FROM posts WHERE updated>? ORDER BY id LIMIT 3000", since)];
       return ok({ now, posts: rows, config: this.config() });
+    }
+
+    if (path === "admin/venue" && request.method === "POST" && role === "admin") {
+      const phase = ["name", "body", "ranking", "none"].includes(body.phase) ? body.phase : "none";
+      this.kvSet("venue", JSON.stringify({ phase, id: Number(body.id) || 0, at: Date.now() }));
+      return ok({ ok: true });
+    }
+    if (path === "admin/seg" && request.method === "POST" && role === "admin") {
+      this.kvSet("seg", JSON.stringify(body.seg ? { title: clip(body.seg.title, 60), kind: clip(body.seg.kind, 10) } : null));
+      return ok({ ok: true });
     }
 
     if (path === "admin/config" && request.method === "POST" && role === "admin") {
