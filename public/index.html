@@ -1462,7 +1462,7 @@ function studioMain(){
     const it=RD.items[i];
     const padOf=id=>id&&pads.find(p=>p.id===id);
     if(it.kind!=='se'&&padOf(it.startSe))playSe(pads.indexOf(padOf(it.startSe)));
-    if(it.kind==='se'){const pd=padOf(it.se);if(pd){const src=ctx.createBufferSource();src.buffer=pd.buf;src.connect(seBus);src.start();const id=it.id;src.onended=()=>{const c=RD.items[RD.cur];if(c&&c.id===id&&it.auto!==false)rdNext()}}else toast('この「効果音」には鳴らす音が選ばれていません（編集で選べます）',true)}
+    if(it.kind==='se'){const pd=padOf(it.se);if(pd&&pd.buf.duration>20){playCue(pd);if(it.auto!==false){const id=it.id,r=cueRun;r.src.addEventListener('ended',()=>{const c=RD.items[RD.cur];if(c&&c.id===id)rdNext()})}}else if(pd){const src=ctx.createBufferSource();src.buffer=pd.buf;src.connect(seBus);src.start();const id=it.id;src.onended=()=>{const c=RD.items[RD.cur];if(c&&c.id===id&&it.auto!==false)rdNext()}}else toast('この「効果音」には鳴らす音が選ばれていません（編集で選べます）',true)}
     else if(it.kind==='song'){const t=trackById(it.track);if(t)playSong(t,it.id);else toast('この「曲」には流す曲が選ばれていません（編集で選べます）',true)}
     else if(it.kind==='cm'){if(cmQ.length){startCm(cmQ.slice(),true);const id=it.id;onCmEnd=st=>{const c=RD.items[RD.cur];if(!st&&c&&c.id===id)rdNext()}}else toast('CM枠が空です。CMの欄で枠に入れてください',true)}
     else if(it.kind==='mail'&&it.corner){M.corner=it.corner;renderMail();sendAll({t:'mailFocus',corner:it.corner,title:it.title})}
@@ -1594,10 +1594,10 @@ function studioMain(){
     });
   }
   function playSe(i){
-    const p=pads[i];if(!p||!ctx)return;const s=ctx.createBufferSource();s.buffer=p.buf;s.connect(seBus);s.start();seLive.add(s);s.onended=()=>seLive.delete(s);
+    const p=pads[i];if(!p||!ctx)return;if(p.buf.duration>20){playCue(p);if(p.el){p.el.classList.add('hit');setTimeout(()=>p.el.classList.remove('hit'),700)}return}const s=ctx.createBufferSource();s.buffer=p.buf;s.connect(seBus);s.start();seLive.add(s);s.onended=()=>seLive.delete(s);
     if(p.el){p.el.classList.add('hit');setTimeout(()=>p.el.classList.remove('hit'),Math.min(700,p.buf.duration*1000))}
   }
-  function stopSe(){seLive.forEach(s=>{try{s.stop()}catch(e){}});seLive.clear()}
+  function stopSe(){if(cueRun)stopCue(0.3);seLive.forEach(s=>{try{s.stop()}catch(e){}});seLive.clear()}
 
   /* ----- トークバック ----- */
   let tbSrc=null,tbIsOn=false;
