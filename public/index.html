@@ -372,9 +372,10 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     </div>
     <div class="pn" id="fxPn">
       <h2>エフェクト（かけるかどうかは出演者ごと）</h2>
-      <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.28"><output id="eTimeO"></output></div>
-      <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.45"><output id="eFbO"></output></div>
-      <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.6"><output id="eWetO"></output></div>
+      <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
+      <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
+      <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
+      <div class="row" style="margin-top:4px"><span class="mut">エコーのかかり具合</span><button class="fx" data-ep="0.18,0.15,0.2">軽め</button><button class="fx" data-ep="0.22,0.25,0.3">ふつう</button><button class="fx" data-ep="0.3,0.45,0.55">強め</button></div>
       <div class="lab"><span>リバーブ量</span><input type="range" id="rWet" min="0" max="1.2" step="0.01" value="0.5"><output id="rWetO"></output></div>
       <div class="lab"><span>リバーブ長さ</span><input type="range" id="rLen" min="0.5" max="6" step="0.5" value="2.5"><output id="rLenO"></output></div>
       <div class="row" style="margin-top:6px"><button class="fx" id="allEcho">全員にエコー</button><button class="fx" id="allRev">全員にリバーブ</button></div>
@@ -790,6 +791,8 @@ function studioMain(){
     bindRange('cmGap',v=>v.toFixed(1)+'秒');
     bindRange('fadeT',v=>v.toFixed(1)+'秒');
     bindRange('duckD',fmtPct);
+    if(!store.get('rr-echoV2',null)){[['eTime','0.28'],['eFb','0.45'],['eWet','0.6']].forEach(([k,o])=>{if(store.get('rr-r-'+k,null)===o)try{localStorage.removeItem('rr-r-'+k)}catch(e){}});store.set('rr-echoV2','1')}
+    document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>{const [t,f,w]=b.dataset.ep.split(',');[['eTime',t],['eFb',f],['eWet',w]].forEach(([k,v])=>{const r=$(k);r.value=v;r.dispatchEvent(new Event('input'))});toast('エコーを「'+b.textContent+'」にしました')});
     bindRange('eTime',fmtSec,v=>echoDelay.delayTime.setTargetAtTime(v,ctx.currentTime,0.05));
     bindRange('eFb',fmtPct,v=>echoFb.gain.value=v);
     bindRange('eWet',fmtPct,v=>echoOut.gain.value=v);
