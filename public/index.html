@@ -234,6 +234,8 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="lab"><span>CM音量</span><input type="range" id="cmVol" min="0" max="1.5" step="0.01" value="1"><output id="cmVolO"></output></div>
       <label class="row mut"><input type="checkbox" id="cmMute" checked> CMの間は出演者のマイクを切り、明けたら元に戻す</label>
       <label class="row mut"><input type="checkbox" id="cmBgm" checked> CMに入るときBGMをフェードアウトする</label>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>CM前ジングル</span><select id="cmJin1"></select></div>
+      <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>CM明けジングル</span><select id="cmJin2"></select></div>
       <h2 style="margin:12px 0 4px">次のCM枠 <span class="mut" id="cmQSum"></span></h2>
       <div id="cmQ"></div>
       <details style="margin-top:8px" open><summary>CMの一覧（＋で次の枠に入れる・▶で1本だけ流す）</summary><div id="cmLib"></div></details>
@@ -1076,16 +1078,18 @@ function studioMain(){
     const saved=new Map();
     if($('cmMute').checked)chans.forEach(ch=>{saved.set(ch.id,ch.state.on);if(ch.state.on){ch.state.on=false;applyState(ch)}});
     let t=ctx.currentTime+0.05;const items=[];
-    list.forEach(c=>{const s=ctx.createBufferSource();s.buffer=c.buf;s.connect(cmBus);s.start(t);items.push({c,src:s,start:t,end:t+c.buf.duration,logged:false});t+=c.buf.duration});
+    const add=(c,jin)=>{const s=ctx.createBufferSource();s.buffer=c.buf;s.connect(cmBus);s.start(t);items.push({c,src:s,start:t,end:t+c.buf.duration,logged:!!jin,jin:!!jin});t+=c.buf.duration};
+    const j1=fromQ&&padById(store.get('rr-jin1','')),j2=fromQ&&padById(store.get('rr-jin2',''));
+    if(j1)add(j1,1);list.forEach(c=>add(c));if(j2)add(j2,1);
     cmRun={items,end:t,saved,fromQ,endEpoch:Date.now()+(t-ctx.currentTime)*1000,dur:t-ctx.currentTime};
     items[items.length-1].src.onended=()=>{if(cmRun&&cmRun.items===items)endCm(false)};
     sendAll({t:'cm',on:true,end:cmRun.endEpoch,dur:cmRun.dur});
-    toast(`CMに入ります（${list.length}本・${mmss(t-ctx.currentTime)}）`);renderStrips();renderCm();
+    toast(`CMに入ります（${list.length}本${j1||j2?'＋ジングル':''}・${mmss(t-ctx.currentTime)}）`);renderStrips();renderCm();
   }
   function endCm(stopped){
     const r=cmRun;if(!r)return;cmRun=null;const now=ctx.currentTime;
     if(stopped)r.items.forEach(it=>{try{it.src.onended=null;it.src.stop()}catch(e){}});
-    if(r.fromQ){const done=r.items.filter(it=>it.start<=now).length;cmQ.splice(0,stopped?done:r.items.length)}
+    if(r.fromQ){const done=r.items.filter(it=>!it.jin&&it.start<=now).length;cmQ.splice(0,stopped?done:r.items.length)}
     if($('cmMute').checked)r.saved.forEach((on,id)=>{const ch=chans.get(id);if(ch&&on){ch.state.on=true;applyState(ch)}});
     chans.forEach(ch=>sendState(ch));sendAll({t:'cm',on:false});
     saveCm();renderStrips();renderCm();toast(stopped?'CMを止めました':'CM明けです');
@@ -1101,7 +1105,7 @@ function studioMain(){
     const now=ctx.currentTime,i=r.items.findIndex(it=>now<it.end),it=r.items[Math.max(0,i)];
     r.items.forEach(x=>{if(!x.logged&&now>=x.start){x.logged=true;cmLog.push({id:x.c.id,name:x.c.name,at:nowStr(),len:x.c.buf.duration});saveCm();renderCm()}});
     if(!it)return;
-    $('cmName').textContent=`CM中：${it.c.name}（${i+1}/${r.items.length}）`;
+    $('cmName').textContent=it.jin?`ジングル：${it.c.name}`:`CM中：${it.c.name}（${i+1}/${r.items.length}）`;
     const nx=r.items[i+1];$('cmNext').textContent=`この1本 残り${mmss(it.end-now)}`+(nx?`／次：${nx.c.name}`:'／これで明け');
     $('cmRem').textContent='明けまで '+mmss(r.end-now);
     const tot=r.end-r.items[0].start;$('cmProg').style.width=Math.min(100,(now-r.items[0].start)/tot*100)+'%';
@@ -1369,7 +1373,19 @@ function studioMain(){
   $('seFile').onchange=e=>{addFiles([...e.target.files],'se');e.target.value=''};
   $('seDel').onclick=()=>{seDelMode=!seDelMode;$('seDel').classList.toggle('on',seDelMode);$('pads').classList.toggle('del',seDelMode)};
   $('seStop').onclick=stopSe;
+  const padById=id=>id&&pads.find(p=>p.id===id);
+  function renderJin(){
+    ['cmJin1','cmJin2'].forEach((sid,k)=>{const sel=$(sid),key='rr-jin'+(k+1),cur=store.get(key,'');sel.innerHTML='<option value="">なし</option>';
+      pads.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o)});
+      sel.value=padById(cur)?cur:'';sel.onchange=()=>store.set(key,sel.value)});
+  }
+  function autoJin(){
+    const a=pads.find(p=>/CM明け|CM後|明け/.test(p.name)),b=pads.find(p=>/CM前|CM入り/.test(p.name));
+    if(a&&!padById(store.get('rr-jin2','')))store.set('rr-jin2',a.id);
+    if(b&&!padById(store.get('rr-jin1','')))store.set('rr-jin1',b.id);
+  }
   function renderPads(){
+    autoJin();renderJin();
     const box=$('pads');box.innerHTML='';
     if(!pads.length){box.innerHTML='<p class="mut" style="grid-column:1/-1">まだSEがありません。</p>';return}
     pads.forEach((p,i)=>{
