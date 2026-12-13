@@ -1080,7 +1080,7 @@ function studioMain(){
   }
   $('autoDuck').checked=store.get('rr-autoDuck','0')==='1';$('autoDuck').onchange=()=>store.set('rr-autoDuck',$('autoDuck').checked?'1':'0');
   $('bgmStop').onclick=()=>{if(typeof cueRun!=='undefined'&&cueRun)stopCue();stopBgm()};
-  $('duck').onclick=()=>{manualDuck=!manualDuck;$('duck').classList.toggle('on',manualDuck)};
+  $('duck').onclick=()=>{if(typeof cueRun!=='undefined'&&cueRun){cueDown();return}manualDuck=!manualDuck;$('duck').classList.toggle('on',manualDuck)};
 
   /* ----- CM ----- */
   let cmQ=[];try{cmQ=JSON.parse(store.get('rr-cmq','[]'))||[]}catch(e){}
@@ -1347,10 +1347,10 @@ function studioMain(){
     src.onended=()=>{if(cueRun===r){cueRun=null;cueUi()}};cueUi();
   }
   function cueDown(){const r=cueRun;if(!r)return;r.down=!r.down;const now=ctx.currentTime;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(r.down?+$('duckD').value*0.8:1,now+(r.down?1.2:0.8));cueUi()}
-  function stopCue(sec){const r=cueRun;if(!r)return;cueRun=null;const now=ctx.currentTime,f=sec==null?2.5:sec;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(0,now+f);try{r.src.stop(now+f+0.05)}catch(e){}cueUi()}
+  function stopCue(sec){const r=cueRun;if(!r)return;cueRun=null;const now=ctx.currentTime,f=sec==null?Math.max(1.5,+$('fadeT').value||0):sec;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(0,now+f);try{r.src.stop(now+f+0.05)}catch(e){}cueUi()}
   function cueUi(){
-    const r=cueRun;$('vCue').classList.toggle('hide',!r);if(!r)return;
-    $('vCueName').textContent=r.pd.name.replace(/読み終わり|読み終り/,'').trim();$('vCueDown').textContent=r.down?'曲を戻す':'曲を絞る';$('vCueDown').classList.toggle('on',r.down);
+    const r=cueRun;$('vCue').classList.toggle('hide',!r);if(!r){$('duck').classList.toggle('on',manualDuck);return}
+    $('vCueName').textContent=r.pd.name.replace(/読み終わり|読み終り/,'').trim();$('vCueDown').textContent=r.down?'曲を戻す':'曲を絞る';$('vCueDown').classList.toggle('on',r.down);$('duck').classList.toggle('on',r.down);
     $('vCueRem').textContent='残り '+mmss(r.pd.buf.duration-(ctx.currentTime-r.t0));
   }
   $('vCueDown').onclick=cueDown;$('vCueOut').onclick=()=>stopCue();
@@ -1686,6 +1686,7 @@ function studioMain(){
       if(cur){const d=cur.t.buf.duration,el=ctx.currentTime-cur.t0,pos=cur.src.loop?el%d:Math.min(el,d),rem=d-pos;
         $('bgmName').textContent=(cur.src.loop?'ループ中：':'再生中：')+cur.t.name;$('bgmName').classList.remove('mut');
         $('bgmRem').textContent='残り '+mmss(rem);$('bgmRem').classList.toggle('hot',!cur.src.loop&&rem<10);$('bgmProg').style.width=(pos/d*100)+'%';}
+      else if(cueRun){const r=cueRun,d=r.pd.buf.duration,el=ctx.currentTime-r.t0;$('bgmName').textContent='②の曲：'+r.pd.name.replace(/読み終わり|読み終り/,'').replace(/\s+/g,' ').trim()+(r.down?'（絞り中）':'');$('bgmName').classList.remove('mut');$('bgmRem').textContent='残り '+mmss(d-el);$('bgmRem').classList.remove('hot');$('bgmProg').style.width=Math.min(100,el/d*100)+'%'}
       else{$('bgmName').textContent='停止中';$('bgmName').classList.add('mut');$('bgmRem').textContent='';$('bgmProg').style.width='0'}
       if(recSess)$('recT').textContent='● '+mmss((Date.now()-recSess.start)/1000);
       cmUi();rdUi();topUi();
