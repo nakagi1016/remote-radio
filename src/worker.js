@@ -176,7 +176,7 @@ export class Board extends DurableObject {
 
     if (path === "public") {
       const c = this.config();
-      return ok({ title: c.title, corners: c.corners.filter((x) => x.open).map(({ id, name, desc }) => ({ id, name, desc })) });
+      return ok({ v: 3, title: c.title, corners: c.corners.filter((x) => x.open).map(({ id, name, desc }) => ({ id, name, desc })) });
     }
 
     if (path === "post" && request.method === "POST") {
