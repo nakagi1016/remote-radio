@@ -1732,9 +1732,9 @@ function talentMain(){
   const srv=P.get('s')||'';
   let cid=store.get('rr-cid','');if(!cid){cid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('rr-cid',cid)}
   $('tName').value=store.get('rr-name','');
-  const MODE_NOTE={spk:'ON AIRのあいだはスマホから音を出しません（声がいちばんきれいに乗ります）。CMや曲のあいだは返しが聞こえます。',ear:'BGMやCMをずっとイヤホンで聞けます。有線イヤホンがおすすめです。',spkaec:'スピーカーで返しを聞きながら話せますが、エコー除去が効くぶん声の質が少し落ちます。'};
+  const MODE_NOTE={spk:'ON AIRのあいだはスマホから音を出しません。CMや曲のあいだは返しが聞こえます（エコー除去つきなので声がダブりません）。',ear:'BGMやCMをずっとイヤホンで聞けます。有線イヤホンがおすすめです。',spkaec:'スピーカーで返しを聞きながら話せますが、エコー除去が効くぶん声の質が少し落ちます。'};
   $('tMode').value=store.get('rr-tMode','spk');
-  const syncMode=()=>{const m=$('tMode').value;$('tEar').checked=m!=='spkaec';$('tModeNote').textContent=MODE_NOTE[m]||'';store.set('rr-tMode',m);if(typeof applyRetMute==='function')applyRetMute()};
+  const syncMode=()=>{const m=$('tMode').value;$('tEar').checked=m==='ear';$('tModeNote').textContent=MODE_NOTE[m]||'';store.set('rr-tMode',m);if(typeof applyRetMute==='function')applyRetMute()};
   $('tMode').addEventListener('change',()=>{syncMode();if(mic)swapMic();try{if(conn&&conn.open)conn.send({t:'mode',m:$('tMode').value})}catch(e){}});
   syncMode();
   ['tNs'].forEach(id=>{const v=store.get('rr-'+id,null);if(v!=null)$(id).checked=v==='1';$(id).addEventListener('change',()=>store.set('rr-'+id,$(id).checked?'1':'0'))});
