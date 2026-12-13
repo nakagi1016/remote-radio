@@ -1393,7 +1393,7 @@ function studioMain(){
   },50);
 
   /* ----- 進行表 ----- */
-  const KIND={talk:'トーク',mail:'メール',song:'曲',cm:'CM',end:'エンディング'};
+  const KIND={talk:'トーク',mail:'メール',song:'曲',cm:'CM',se:'効果音',end:'エンディング'};
   let RD=null;try{RD=JSON.parse(store.get('rr-rundown','null'))}catch(e){}
   if(!RD||!Array.isArray(RD.items))RD={items:[
     {id:'s1',kind:'talk',title:'オープニング・フリートーク',min:15},
@@ -1408,6 +1408,7 @@ function studioMain(){
   const trackById=id=>tracks.find(t=>t.id===id);
   function plannedSec(it){
     if(it.kind==='song'&&it.track&&trackById(it.track))return trackById(it.track).buf.duration;
+    if(it.kind==='se'&&it.se&&pads.find(p=>p.id===it.se))return pads.find(p=>p.id===it.se).buf.duration;
     if(it.kind==='cm'&&cmQ.length){const s=cmQ.map(cmById).filter(Boolean).reduce((a,c)=>a+c.buf.duration,0);if(s)return s}
     return (+it.min||0)*60;
   }
@@ -1445,7 +1446,10 @@ function studioMain(){
     RD.cur=i;RD.segStart=Date.now();saveRD();
     if(!progStart){progStart=Date.now();store.set('rr-pstart',progStart);renderProgBtn()}
     const it=RD.items[i];
-    if(it.kind==='song'){const t=trackById(it.track);if(t)playSong(t,it.id);else toast('この「曲」には流す曲が選ばれていません（編集で選べます）',true)}
+    const padOf=id=>id&&pads.find(p=>p.id===id);
+    if(it.kind!=='se'&&padOf(it.startSe))playSe(pads.indexOf(padOf(it.startSe)));
+    if(it.kind==='se'){const pd=padOf(it.se);if(pd){const src=ctx.createBufferSource();src.buffer=pd.buf;src.connect(seBus);src.start();const id=it.id;src.onended=()=>{const c=RD.items[RD.cur];if(c&&c.id===id&&it.auto!==false)rdNext()}}else toast('この「効果音」には鳴らす音が選ばれていません（編集で選べます）',true)}
+    else if(it.kind==='song'){const t=trackById(it.track);if(t)playSong(t,it.id);else toast('この「曲」には流す曲が選ばれていません（編集で選べます）',true)}
     else if(it.kind==='cm'){if(cmQ.length){startCm(cmQ.slice(),true);const id=it.id;onCmEnd=st=>{const c=RD.items[RD.cur];if(!st&&c&&c.id===id)rdNext()}}else toast('CM枠が空です。CMの欄で枠に入れてください',true)}
     else if(it.kind==='mail'&&it.corner){M.corner=it.corner;renderMail();sendAll({t:'mailFocus',corner:it.corner,title:it.title})}
     sendSeg();renderRD();
@@ -1477,7 +1481,8 @@ function studioMain(){
     const L=$('rdList');L.innerHTML='';
     RD.items.forEach((it,i)=>{
       const r=document.createElement('div');r.className='rdrow'+(i===RD.cur?' cur':'')+(RD.cur>=0&&i<RD.cur?' done':'');
-      const extra=it.kind==='song'?(trackById(it.track)||{}).name||'曲が未選択':it.kind==='mail'&&it.corner?cornerName(it.corner):'';
+      const pn=id=>(pads.find(p=>p.id===id)||{}).name;
+      const extra=[it.kind==='song'?(trackById(it.track)||{}).name||'曲が未選択':it.kind==='se'?pn(it.se)||'効果音が未選択':it.kind==='mail'&&it.corner?cornerName(it.corner):'',it.kind!=='se'&&pn(it.startSe)?'♪'+pn(it.startSe):''].filter(Boolean).join('・');
       const act=RD.actual[it.id];
       r.append(span(String(i+1),'num mut'),span(KIND[it.kind]||'','k'),span(it.title+(extra?`（${extra}）`:''),''),span('予定 '+mmss(plannedSec(it)),'num mut pl'),span(act!=null&&i!==RD.cur?'実際 '+mmss(act):'','num mut pl'),btn(i===RD.cur?'進行中':'ここから',()=>goSeg(i)));
       L.appendChild(r);
@@ -1493,15 +1498,20 @@ function studioMain(){
       let lk;
       if(it.kind==='song'){lk=document.createElement('select');lk.innerHTML='<option value="">流す曲を選ぶ（BGMの一覧から）</option>';tracks.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name;lk.appendChild(o)});lk.value=it.track||'';lk.onchange=()=>{it.track=lk.value;saveRD();renderRD()}}
       else if(it.kind==='mail'){lk=document.createElement('select');lk.innerHTML='<option value="">コーナーを選ぶ</option>';((M.cfg&&M.cfg.corners)||[]).forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.name;lk.appendChild(o)});lk.value=it.corner||'';lk.onchange=()=>{it.corner=lk.value;saveRD();renderRD()}}
+      else if(it.kind==='se'){lk=document.createElement('select');lk.innerHTML='<option value="">鳴らす効果音を選ぶ</option>';pads.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;lk.appendChild(o)});lk.value=it.se||'';lk.onchange=()=>{it.se=lk.value;saveRD();renderRD()}}
       else lk=span(it.kind==='cm'?'CMの欄の「次のCM枠」を流します':'','mut');
       r.append(k,ti,mi,lk,
         btn('↑',()=>{if(i>0){[RD.items[i-1],RD.items[i]]=[RD.items[i],RD.items[i-1]];saveRD();renderRD()}}),
         btn('↓',()=>{if(i<RD.items.length-1){[RD.items[i+1],RD.items[i]]=[RD.items[i],RD.items[i+1]];saveRD();renderRD()}}),
         btn('×',()=>{RD.items.splice(i,1);if(RD.cur>=RD.items.length)RD.cur=-1;saveRD();renderRD()}));
+      const ex=document.createElement('div');ex.className='row';ex.style.cssText='gap:8px;margin:2px 0 4px;font-size:13px';
+      if(it.kind==='se'){const lb=document.createElement('label');lb.className='row mut';const cb=document.createElement('input');cb.type='checkbox';cb.checked=it.auto!==false;cb.onchange=()=>{it.auto=cb.checked;saveRD()};lb.append(cb,'鳴り終わったら自動で次へ');ex.appendChild(lb)}
+      else{ex.appendChild(span('始まりに鳴らす','mut'));const ss=document.createElement('select');ss.style.cssText='width:auto;min-height:34px;padding:2px 8px;font-size:13px';ss.innerHTML='<option value="">なし</option>';pads.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.name;ss.appendChild(o)});ss.value=it.startSe||'';ss.onchange=()=>{it.startSe=ss.value;saveRD();renderRD()};ex.appendChild(ss)}
       const ta=document.createElement('textarea');ta.rows=Math.min(10,Math.max(2,String(it.script||'').split('\n').length+1));ta.value=it.script||'';ta.placeholder='このコーナーの台本（出演者のスマホに出ます）';ta.style.cssText='font:14px/1.5 inherit;margin:0 0 10px';ta.oninput=()=>{it.script=ta.value;saveRD()};
-      E.append(r,ta);
+      E.append(r,ex,ta);
     });
     E.appendChild(btn('＋項目を追加',()=>{RD.items.push({id:'s'+Date.now().toString(36),kind:'talk',title:'',min:5});saveRD();renderRD()}));
+    E.appendChild(btn('＋効果音の項目を追加',()=>{RD.items.push({id:'s'+Date.now().toString(36),kind:'se',title:'効果音',min:0,auto:true});saveRD();renderRD()}));
     E.appendChild(span('分は予定の長さです。「曲」は曲の長さ、「CM」はCM枠の長さが自動で使われます。','mut'));
   }
   function rdUi(){
@@ -1806,7 +1816,7 @@ function talentMain(){
   function renderScript(){
     const L=$('tsList');L.innerHTML='';const cid=curSegId();const ci=TS.findIndex(x=>x.id===cid);
     if(!TS.length){L.innerHTML='<p class="mut">スタジオがまだ台本を送っていません。</p>';return}
-    const K={talk:'トーク',mail:'メール',song:'曲',cm:'CM',end:'エンディング'};
+    const K={talk:'トーク',mail:'メール',song:'曲',cm:'CM',se:'効果音',end:'エンディング'};
     TS.forEach((it,i)=>{const d=document.createElement('div');d.className='tsi'+(i===ci?' cur':ci>=0&&i<ci?' done':'');
       const h=document.createElement('h3');const k=document.createElement('span');k.className='k';k.textContent=K[it.kind]||'';h.append(k,document.createTextNode(it.title));
       const tx=document.createElement('div');tx.className='tx';tx.textContent=it.script||'';d.append(h,tx);L.appendChild(d)});
