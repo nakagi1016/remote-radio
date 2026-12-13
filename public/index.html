@@ -232,6 +232,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
         <button id="addCm">CMを追加</button><input type="file" id="cmFile" accept="audio/*" multiple class="hide">
       </div>
       <div class="lab"><span>CM音量</span><input type="range" id="cmVol" min="0" max="1.5" step="0.01" value="1"><output id="cmVolO"></output></div>
+      <div class="lab"><span>CMとCMの間</span><input type="range" id="cmGap" min="0" max="2" step="0.1" value="0.6"><output id="cmGapO"></output></div>
       <label class="row mut"><input type="checkbox" id="cmMute" checked> CMの間は出演者のマイクを切り、明けたら元に戻す</label>
       <label class="row mut"><input type="checkbox" id="cmBgm" checked> CMに入るときBGMをフェードアウトする</label>
       <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>CM前ジングル</span><select id="cmJin1"></select></div>
@@ -764,6 +765,7 @@ function studioMain(){
     bindRange('bgmVol',fmtPct,v=>bgmBus.gain.setTargetAtTime(v,ctx.currentTime,0.03));
     bindRange('seVol',fmtPct,v=>seBus.gain.value=v);
     bindRange('cmVol',fmtPct,v=>cmBus.gain.value=v);
+    bindRange('cmGap',v=>v.toFixed(1)+'秒');
     bindRange('fadeT',v=>v.toFixed(1)+'秒');
     bindRange('duckD',fmtPct);
     bindRange('eTime',fmtSec,v=>echoDelay.delayTime.setTargetAtTime(v,ctx.currentTime,0.05));
@@ -1116,8 +1118,9 @@ function studioMain(){
     if($('cmBgm').checked)stopBgm();
     const saved=new Map();
     if($('cmMute').checked)chans.forEach(ch=>{saved.set(ch.id,ch.state.on);if(ch.state.on){ch.state.on=false;applyState(ch)}});
-    let t=ctx.currentTime+0.05;const items=[];
-    const add=(c,jin)=>{const s=ctx.createBufferSource();s.buffer=c.buf;s.connect(cmBus);s.start(t);items.push({c,src:s,start:t,end:t+c.buf.duration,logged:!!jin,jin:!!jin});t+=c.buf.duration};
+    const gap=+$('cmGap').value||0;
+    let t=ctx.currentTime+0.05+gap;const items=[];
+    const add=(c,jin)=>{if(items.length)t+=gap;const s=ctx.createBufferSource();s.buffer=c.buf;s.connect(cmBus);s.start(t);items.push({c,src:s,start:t,end:t+c.buf.duration,logged:!!jin,jin:!!jin});t+=c.buf.duration};
     const j1=fromQ&&padById(store.get('rr-jin1','')),j2=fromQ&&padById(store.get('rr-jin2',''));
     if(j1)add(j1,1);list.forEach(c=>add(c));if(j2)add(j2,1);
     cmRun={items,end:t,saved,fromQ,endEpoch:Date.now()+(t-ctx.currentTime)*1000,dur:t-ctx.currentTime};
