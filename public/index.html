@@ -1606,6 +1606,7 @@ function studioMain(){
     if(!tbSrc){try{const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});tbSrc=ctx.createMediaStreamSource(s);tbSrc.connect(tbBus);listDevices()}catch(e){toast('トークバック用のマイクが使えません',true);tbIsOn=false;return}}
     applyTbTarget();tbBus.gain.setTargetAtTime(1.2,ctx.currentTime,0.01);$('tb').classList.add('on');
     tbTargets().forEach(ch=>send(ch.id,{t:'tb',on:true}));
+    const deaf=tbTargets().filter(ch=>ch.mode==='spk'&&ch.state&&ch.state.on&&!ch.state.cough);if(deaf.length)toast(`${deaf.map(c=>c.name).join('・')}さんはイヤホンなしで放送中なので、トークバックの声は聞こえません（マイクに入って放送に乗るのを防ぐため）。即出しで伝えてください`,true);
   }
   function tbOff(){if(!ctx||!tbIsOn)return;tbIsOn=false;tbBus.gain.setTargetAtTime(0,ctx.currentTime,0.02);$('tb').classList.remove('on');chans.forEach(ch=>send(ch.id,{t:'tb',on:false}))}
   const tbTargets=()=>{const to=$('cueTo').value;return[...chans.values()].filter(ch=>!ch.local&&(!to||to===ch.id))};
@@ -1745,7 +1746,7 @@ function talentMain(){
   let lastSt=['待機中','',false],cmSt=null;
   function applyRetMute(){
     const m=$('tMode').value,live=$('tally').classList.contains('live')&&!$('cough').classList.contains('on');
-    $('tRetEl').muted=(m==='spk'&&live);
+    $('tRetEl').muted=(m==='spk'&&live);$('tTb').textContent=$('tRetEl').muted?'スタジオがトークバック中（放送中なので声は出ません）':'スタジオがトークバック中';
   }
   const paint=(big,small,live,brk)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live);$('tally').classList.toggle('cm',brk==='cm');$('tally').classList.toggle('song',brk==='song');applyRetMute()};
   const status=(big,small,live)=>{lastSt=[big,small,live];if(!cmSt)paint(big,small,live)};
