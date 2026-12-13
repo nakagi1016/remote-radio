@@ -336,7 +336,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
           <div id="mailCorners" style="display:grid;gap:6px"></div>
           <div class="row"><button id="mailCornerAdd">コーナーを追加</button><button id="mailCfgSave" class="pri">保存</button><span class="mut" id="mailCfgMsg"></span></div>
           <div class="row"><span class="mut">投稿フォーム</span><b id="mailFormUrl" style="word-break:break-all"></b><button id="mailFormCopy">コピー</button></div>
-          <div class="row"><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
+          <div class="row"><button id="mailCsv">採用・読んだメールを保存（CSV）</button><button id="mailReset" style="border-color:#6b2a2a;color:#ff8a80">メールを全部消す（本番前のリセット）</button></div>
         </div>
       </details>
     </div>
@@ -1198,6 +1198,7 @@ function studioMain(){
   async function pollMail(){
     try{
       const d=await mapi('admin/posts?since='+M.since);
+      const ra=d.resetAt||0;if(ra!==M.resetAt){if(M.resetAt!==undefined){M.posts.clear();M.force=true}M.resetAt=ra}
       M.since=Math.max(0,d.now-3000);
       if(!M.cfgDirty&&JSON.stringify(M.cfg)!==JSON.stringify(d.config)){M.cfg=d.config;renderMailCfg()}
       let changed=false,fresh=0;
@@ -1206,7 +1207,7 @@ function studioMain(){
       M.first=false;
       const n=[...M.posts.values()].filter(p=>p.status==='new').length;
       $('mailStat').textContent=`全${M.posts.size}通・未読${n}通`;
-      if(changed||!$('mailTabs').children.length)renderMail();
+      if(changed||M.force||!$('mailTabs').children.length){M.force=false;renderMail()}
     }catch(e){if(e.status===401)mailLogin(false);else $('mailStat').textContent='メールを読み込めません（再試行中）'}
   }
   const cornerName=id=>{if(!M.cfg)return '';const c=M.cfg.corners.find(x=>x.id===id);return c?c.name:'（消したコーナー）'};
@@ -1286,6 +1287,10 @@ function studioMain(){
   $('mailCfgSave').onclick=async()=>{
     try{const d=await mapi('admin/config',{title:M.cfg.title,corners:M.cfg.corners.filter(c=>c.name.trim())});M.cfg=d.config;M.cfgDirty=false;renderMailCfg();renderMail();$('mailCfgMsg').textContent='保存しました（投稿フォームにすぐ反映されます）'}
     catch(e){$('mailCfgMsg').textContent='保存できませんでした'}
+  };
+  $('mailReset').onclick=async()=>{
+    if(!confirm('届いたメールと「読んだ」の記録（ランキング）を全部消します。元に戻せません。消しますか？'))return;
+    try{await mapi('admin/reset',{confirm:'RESET'});M.posts.clear();M.since=0;vPhase='none';vId=0;renderMail();toast('メールを全部消しました')}catch(e){toast('消せませんでした',true)}
   };
   $('mailFormCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('mailFormUrl').textContent);toast('投稿フォームのアドレスをコピーしました')}catch(e){toast('コピーできませんでした',true)}};
   mailInit();
@@ -1893,7 +1898,7 @@ function talentMain(){
   function onMailCast(token){if(!token||token===TM.cast)return;TM.cast=token;tPoll();if(!TM.timer)TM.timer=setInterval(tPoll,4000)}
   async function tPoll(){
     try{
-      const d=await tapi('admin/posts?since='+TM.since);TM.since=Math.max(0,d.now-3000);TM.cfg=d.config;
+      const d=await tapi('admin/posts?since='+TM.since);const ra=d.resetAt||0;if(ra!==TM.resetAt){if(TM.resetAt!==undefined){TM.posts.clear();if(TM.open){TM.open=null;$('tReader').classList.add('hide');$('tmBrowse').classList.remove('hide')}if(TM.view==='mail')setTimeout(renderT,0)}TM.resetAt=ra}TM.since=Math.max(0,d.now-3000);TM.cfg=d.config;
       let ch=false;d.posts.forEach(p=>{const o=TM.posts.get(p.id);if(o&&o._busy)return;if(!o||o.updated!==p.updated){if(o&&TM.open===o){Object.assign(o,p);$('trBody').textContent=o.disp||o.body}else TM.posts.set(p.id,p);ch=true}});
       const n=[...TM.posts.values()].filter(p=>p.status==='new').length,a=[...TM.posts.values()].filter(p=>p.status==='adopt').length;
       $('tMailN').textContent=(n||a)?`未読${n} 採用${a}`:'';

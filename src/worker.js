@@ -216,12 +216,19 @@ export class Board extends DurableObject {
       const since = Number(url.searchParams.get("since") || 0);
       const now = Date.now();
       const rows = [...this.sql.exec("SELECT id,corner,rn,body,disp,area,age,created,updated,status,ord,by,reading,read_at FROM posts WHERE updated>? ORDER BY id LIMIT 3000", since)];
-      return ok({ now, posts: rows, config: this.config() });
+      return ok({ now, posts: rows, config: this.config(), resetAt: Number(this.kvGet("resetAt") || 0) });
     }
 
     if (path === "admin/venue" && request.method === "POST" && role === "admin") {
       const phase = ["name", "body", "ranking", "none"].includes(body.phase) ? body.phase : "none";
       this.kvSet("venue", JSON.stringify({ phase, id: Number(body.id) || 0, at: Date.now() }));
+      return ok({ ok: true });
+    }
+    if (path === "admin/reset" && request.method === "POST" && role === "admin") {
+      if (body.confirm !== "RESET") return err("confirm", 400);
+      this.sql.exec("DELETE FROM posts");
+      this.kvSet("venue", JSON.stringify({ phase: "none", id: 0, at: Date.now() }));
+      this.kvSet("resetAt", String(Date.now()));
       return ok({ ok: true });
     }
     if (path === "admin/seg" && request.method === "POST" && role === "admin") {
