@@ -1365,13 +1365,17 @@ function studioMain(){
   }
   // ②が曲のとき：サビ頭からそのまま（フェードなし）大きく流し、運営が「絞る」で下げる
   let cueRun=null;
+  // 曲の素材ごとの大きさの差をならす（大きく作ったファイルでもBGMと同じくらいに）
+  const cueNormC=new WeakMap();
+  function cueNorm(buf){if(cueNormC.has(buf))return cueNormC.get(buf);let ss=0,n=0;const st=Math.max(1,Math.floor(buf.sampleRate/2000));for(let c=0;c<buf.numberOfChannels;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i+=st){const v=d[i];if(Math.abs(v)>0.003){ss+=v*v;n++}}}
+    const db=n?10*Math.log10(ss/n):-60,gain=Math.min(1,Math.pow(10,(-21-db)/20));cueNormC.set(buf,gain);return gain}
   function playCue(pd){
     stopCue(0.15);stopBgm();
-    const src=ctx.createBufferSource(),gg=g(1);src.buffer=pd.buf;src.connect(gg);gg.connect(cueBus);src.start();
-    const r={src,g:gg,t0:ctx.currentTime,pd,down:false};cueRun=r;
+    const src=ctx.createBufferSource(),gg=g(cueNorm(pd.buf));src.buffer=pd.buf;src.connect(gg);gg.connect(cueBus);src.start();
+    const r={src,g:gg,t0:ctx.currentTime,pd,down:false,base:gg.gain.value};cueRun=r;
     src.onended=()=>{if(cueRun===r){cueRun=null;cueUi()}};cueUi();
   }
-  function cueDown(){const r=cueRun;if(!r)return;r.down=!r.down;const now=ctx.currentTime;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(r.down?+$('duckD').value*0.8:1,now+(r.down?1.2:0.8));cueUi()}
+  function cueDown(){const r=cueRun;if(!r)return;r.down=!r.down;const now=ctx.currentTime;r.g.gain.cancelScheduledValues(now);r.g.gain.setValueAtTime(r.g.gain.value,now);r.g.gain.linearRampToValueAtTime(r.down?r.base*$('duckD').value*0.8:r.base,now+(r.down?1.2:0.8));cueUi()}
   function stopCue(sec){const r=cueRun;if(!r)return;cueRun=null;const now=ctx.currentTime,f=sec==null?Math.max(1.5,+$('fadeT').value||0):sec;const end=softFade(r.g.gain,f);try{r.src.stop(end)}catch(e){}cueUi()}
   function cueUi(){
     const r=cueRun;$('vCue').classList.toggle('hide',!r);if(!r){$('duck').classList.toggle('on',manualDuck);return}
