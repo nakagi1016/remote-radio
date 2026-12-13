@@ -140,7 +140,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   <style>
   /* 一新した運営画面：上に放送の状態、下に3列（出演者と進行／音／出演者への連絡とメール）。設定は右の引き出し */
   #studio{max-width:none;padding:0 0 40px;gap:0;display:block}
-  .top{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px max(1.2vw,10px);background:#0c0d10f2;border-bottom:1px solid var(--ln);backdrop-filter:blur(6px)}
+  .top{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:auto minmax(260px,1fr) auto auto;gap:14px;align-items:center;padding:10px max(1.2vw,10px);background:#0c0d10f2;border-bottom:1px solid var(--ln);backdrop-filter:blur(6px)}
   .t1{display:flex;gap:12px;align-items:center}
   .lamp{width:112px;height:48px;border-radius:10px;display:grid;place-items:center;font-weight:900;letter-spacing:.08em;font-size:17px;background:#2a2c31;color:#666b74;border:2px solid #3a3d44}
   .lamp.on{background:var(--red);color:#fff;border-color:#ff7a70;box-shadow:0 0 26px #ff3b3088}
@@ -160,6 +160,9 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   .col{display:grid;gap:12px;min-width:0}
   #studio .pn{border-top:4px solid var(--ln);padding:12px 14px}
   #studio .pn>h2,#studio .mtop h2{font-size:16px;color:var(--ink);font-weight:900;letter-spacing:.02em}
+  .top button{white-space:nowrap}.t3 .k b{white-space:nowrap}
+  #cueNotif{flex:none;white-space:nowrap}#cueTxt{min-width:6em}
+  details.more{margin-top:8px;border-top:1px dashed var(--ln);padding-top:2px}details.more>summary{font-size:12px}
   #castPn{border-top-color:var(--red)}#rdPn{border-top-color:#ff8a65}#cmPn{border-top-color:var(--yel)}#bgmPn{border-top-color:var(--grn)}#sePn{border-top-color:var(--blu)}#tbPn{border-top-color:#c58bff}#mailPn{border-top-color:#ff7eb6}
   #strips{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
   #studio .strip .nm{flex-wrap:wrap}#studio .strip .nm .n{white-space:nowrap}
@@ -169,7 +172,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   #studio .colC #mailList,#studio .colC #mailAdopt{max-height:460px}
   #studio #bgmNow b,#studio #cmNow b{font-size:26px}
   #studio #pads{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
-  #studio #tb{min-height:58px}
+  #studio #tb{min-height:44px}
   .drawer{position:fixed;inset:0 0 0 auto;width:min(760px,100%);background:#101115;border-left:1px solid var(--ln);z-index:8;overflow:auto;padding:14px;display:grid;gap:12px;align-content:start;box-shadow:-20px 0 50px #0009}
   .drawer .dh{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-14px;background:#101115;padding:8px 0;z-index:1}
   .scrim{position:fixed;inset:0;background:#0007;z-index:7}
@@ -186,11 +189,11 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="k"><span>終了時刻</span><input type="time" id="endAt"></div>
       <button id="progBtn">本番スタート</button>
     </div>
-    <div class="t4"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー</button><button id="openInv">招待 <b id="codeMini" class="num"></b></button><button id="impBtn">素材を取り込む</button><input type="file" id="impFile" accept="audio/*" multiple class="hide"><button id="openSet">設定</button></div>
+    <div class="t4"><button id="rec">録音開始</button><b class="num" id="recT"></b><button id="mark">マーカー</button><button id="openInv">招待 <b id="codeMini" class="num"></b></button><button id="openSet">設定</button></div>
   </header>
 
   <div id="startPane" class="pn" style="text-align:center;padding:26px;margin:12px max(1.2vw,10px)">
-    <p id="startMsg">ブラウザで音を鳴らす許可が要るので、最初に1回押してください。</p>
+    <p id="startMsg">ブラウザで音を鳴らす許可が要るので、最初に1回押してください。</p><p class="mut" style="margin:0 0 10px">音の素材は、起動後に「設定」→「素材を取り込む」で入れられます（一度入れればこのPCに残ります）。</p>
     <button class="pri" id="startBtn" style="font-size:18px;padding:12px 28px">卓を起動する</button>
   </div>
 
@@ -200,7 +203,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
         <h2>出演者</h2>
         <div class="mrow"><span>放送の音</span><div class="meter"><i id="mMeter"></i></div></div>
         <div id="strips"></div>
-        <div class="row" style="margin-top:10px"><button id="addLocal">＋スタジオのマイクを足す</button><select id="micSel" style="width:auto;max-width:260px"><option value="">既定のマイク</option></select></div>
+
       </div>
       <style>
   #rdNow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;background:#0b0c0e;border-radius:12px;padding:12px 14px;margin-bottom:10px}
@@ -229,50 +232,55 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div id="cmNow"><div><span class="mut" id="cmName">CM待機中</span><div class="mut" id="cmNext"></div></div><b class="num" id="cmRem"></b><div class="prog"><i id="cmProg"></i></div></div>
       <div class="row" style="margin-bottom:6px">
         <button id="cmGo" class="pri">CMへ（枠を流す）</button><button id="cmStop">CMを止める</button>
-        <button id="addCm">CMを追加</button><input type="file" id="cmFile" accept="audio/*" multiple class="hide">
       </div>
+      <h2 style="margin:10px 0 4px">次のCM枠 <span class="mut" id="cmQSum"></span></h2>
+      <div id="cmQ"></div>
+      <details class="more"><summary>CMの設定・一覧・記録</summary>
+      <div class="row" style="margin:6px 0"><button id="addCm">CMを追加</button><input type="file" id="cmFile" accept="audio/*" multiple class="hide"></div>
       <div class="lab"><span>CM音量</span><input type="range" id="cmVol" min="0" max="1.5" step="0.01" value="1"><output id="cmVolO"></output></div>
       <div class="lab"><span>CMとCMの間</span><input type="range" id="cmGap" min="0" max="2" step="0.1" value="0.6"><output id="cmGapO"></output></div>
       <label class="row mut"><input type="checkbox" id="cmMute" checked> CMの間は出演者のマイクを切り、明けたら元に戻す</label>
       <label class="row mut"><input type="checkbox" id="cmBgm" checked> CMに入るときBGMをフェードアウトする</label>
       <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>CM前ジングル</span><select id="cmJin1"></select></div>
       <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>CM明けジングル</span><select id="cmJin2"></select></div>
-      <h2 style="margin:12px 0 4px">次のCM枠 <span class="mut" id="cmQSum"></span></h2>
-      <div id="cmQ"></div>
-      <details style="margin-top:8px" open><summary>CMの一覧（＋で次の枠に入れる・▶で1本だけ流す）</summary><div id="cmLib"></div></details>
-      <details style="margin-top:4px"><summary>放送したCMの記録</summary><div id="cmLog"></div><div class="row" style="margin-top:6px"><button id="cmLogSave">記録を保存（CSV）</button><button id="cmLogClr">記録を消す</button></div></details>
+      <div class="mut" style="margin-top:8px">CMの一覧（＋で次の枠に入れる・▶で1本だけ流す）</div><div id="cmLib"></div>
+      <div class="mut" style="margin-top:8px">放送したCMの記録</div><div id="cmLog"></div><div class="row" style="margin-top:6px"><button id="cmLogSave">記録を保存（CSV）</button><button id="cmLogClr">記録を消す</button></div>
+      </details>
     </div>
       <div class="pn" id="bgmPn">
       <h2>BGM</h2>
       <div id="bgmNow"><span class="n mut" id="bgmName">停止中</span><b class="num" id="bgmRem"></b><div class="prog"><i id="bgmProg"></i></div></div>
       <div class="row" style="margin-bottom:6px">
-        <button id="addBgm">曲を追加</button><input type="file" id="bgmFile" accept="audio/*" multiple class="hide">
         <button id="bgmStop">フェードアウト <kbd>B</kbd></button>
         <button id="duck">BGM下げ <kbd>D</kbd></button>
       </div>
+      <div id="trks"></div>
+      <details class="more"><summary>BGMの設定</summary>
+      <div class="row" style="margin:6px 0"><button id="addBgm">曲を追加</button><input type="file" id="bgmFile" accept="audio/*" multiple class="hide"></div>
       <div class="lab"><span>BGM音量</span><input type="range" id="bgmVol" min="0" max="1" step="0.01" value="0.5"><output id="bgmVolO"></output></div>
       <div class="lab"><span>フェード</span><input type="range" id="fadeT" min="0" max="6" step="0.5" value="1.5"><output id="fadeTO"></output></div>
       <div class="lab"><span>下げる量</span><input type="range" id="duckD" min="0.05" max="0.8" step="0.01" value="0.28"><output id="duckDO"></output></div>
-      <label class="row mut" style="margin:4px 0"><input type="checkbox" id="autoDuck" checked> しゃべっている間はBGMを自動で下げる</label>
-      <div id="trks"></div>
+      <label class="row mut" style="margin:4px 0"><input type="checkbox" id="autoDuck"> しゃべっている間はBGMを自動で下げる</label>
+      </details>
     </div>
       <div class="pn" id="sePn">
-      <h2>SE・ジングル <span class="mut"><kbd>1</kbd>〜<kbd>0</kbd> で再生、<kbd>Esc</kbd> で全部止める</span></h2>
-      <div class="row" style="margin-bottom:6px"><button id="addSe">SEを追加</button><input type="file" id="seFile" accept="audio/*" multiple class="hide"><button id="seStop">全部止める</button><button id="seDel">削除モード</button></div>
-      <div class="lab"><span>SE音量</span><input type="range" id="seVol" min="0" max="1.5" step="0.01" value="0.9"><output id="seVolO"></output></div>
+      <h2>SE・ジングル <span class="mut" style="font-weight:400"><kbd>1</kbd>〜<kbd>0</kbd>／<kbd>Esc</kbd>で全部止める</span></h2>
       <div id="pads"></div>
-      <p class="mut" style="margin:8px 0 0">追加した曲とSEはこのPCのブラウザに保存されるので、再読み込みしても消えません。</p>
+      <details class="more"><summary>SEの設定</summary>
+      <div class="row" style="margin:6px 0"><button id="addSe">SEを追加</button><input type="file" id="seFile" accept="audio/*" multiple class="hide"><button id="seStop">全部止める</button><button id="seDel">削除モード</button></div>
+      <div class="lab"><span>SE音量</span><input type="range" id="seVol" min="0" max="1.5" step="0.01" value="0.9"><output id="seVolO"></output></div>
+      </details>
     </div>
     </div>
     <div class="col colC">
       <div class="pn" id="tbPn">
-      <h2>トークバック・カンペ（出演者にだけ届く）</h2>
-      <div class="row" style="margin-bottom:6px"><span class="mut">送り先</span><select id="cueTo" style="width:auto"><option value="">全員</option></select></div>
-      <button id="tb">押している間トークバック <kbd>T</kbd></button>
-      <div class="row" style="flex-wrap:nowrap;margin-top:10px"><input type="text" id="cueTxt" placeholder="文字を入れて（Enterでカンペ）"><button id="cueSend">カンペ</button><button id="cueNotif" class="pri">即出し</button></div>
-      <p class="mut" style="margin:6px 0 0;font-size:12px">カンペ＝画面に出したまま／即出し＝通知のように出て数秒で消える。下のボタンは即出しで送ります。</p>
+      <h2>出演者への合図</h2>
+      <div class="row" style="flex-wrap:nowrap"><button id="tb" style="flex:none;width:auto;min-height:44px;font-size:15px">トークバック <kbd>T</kbd></button><input type="text" id="cueTxt" placeholder="文字（Enterでカンペ）"><button id="cueNotif" class="pri">即出し</button></div>
       <div class="cues" style="margin-top:8px" id="cueQuick"></div>
-      <button id="cueClr" style="margin-top:8px">カンペを消す</button>
+      <details class="more"><summary>カンペ・送り先</summary>
+        <div class="row" style="margin-top:6px"><button id="cueSend">カンペとして出す</button><button id="cueClr">カンペを消す</button><span class="mut">送り先</span><select id="cueTo" style="width:auto"><option value="">全員</option></select></div>
+        <p class="mut" style="margin:6px 0 0;font-size:12px">カンペ＝画面に出したまま／即出し＝通知のように出て数秒で消える。上のボタンは即出しで送ります。</p>
+      </details>
     </div>
       <style>
   .mtop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-bottom:8px}
@@ -288,7 +296,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   @media(max-width:900px){.mgrid{grid-template-columns:1fr}.crow{grid-template-columns:1fr 1fr}}
   </style>
       <div class="pn" id="mailPn">
-    <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
+    <div class="mtop"><h2 style="margin:0">メール（リスナーからの投稿）</h2><span class="mut" id="mailStat"></span></div>
     <div id="venueBox" class="hide">
       <div class="vtarget"><span class="mut">会場に出すメール</span><b id="vTarget">（出演者が開いているメール）</b><span class="tag" id="vPhase">表示なし</span><button id="vEdit" style="min-height:34px;padding:2px 10px">改行を直す</button></div>
       <div id="vCue" class="hide"><span class="mut">②の曲</span><b id="vCueName"></b><b class="num" id="vCueRem"></b><button id="vCueDown" class="pri">曲を絞る <kbd>D</kbd></button><button id="vCueOut">フェードアウト <kbd>B</kbd></button></div>
@@ -328,6 +336,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
           <div id="mailCorners" style="display:grid;gap:6px"></div>
           <div class="row"><button id="mailCornerAdd">コーナーを追加</button><button id="mailCfgSave" class="pri">保存</button><span class="mut" id="mailCfgMsg"></span></div>
           <div class="row"><span class="mut">投稿フォーム</span><b id="mailFormUrl" style="word-break:break-all"></b><button id="mailFormCopy">コピー</button></div>
+          <div class="row"><button id="mailCsv">採用・読んだメールを保存（CSV）</button></div>
         </div>
       </details>
     </div>
@@ -350,6 +359,8 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     </div>
     <div class="pn" id="outPn">
       <h2>音量・出力・モニター</h2>
+      <div class="row" style="margin-bottom:8px"><button id="impBtn" class="pri">素材を取り込む（フォルダの音をまとめて）</button><input type="file" id="impFile" accept="audio/*" multiple class="hide"></div>
+      <div class="row" style="margin-bottom:8px"><button id="addLocal">＋スタジオのマイクを卓に足す</button><select id="micSel" style="width:auto;max-width:260px"><option value="">既定のマイク</option></select></div>
       <div class="lab"><span>マスター</span><input type="range" id="mVol" min="0" max="1.5" step="0.01" value="1"><output id="mVolO"></output></div>
       <div class="lab"><span>返しの音量</span><input type="range" id="retVol" min="0" max="1.5" step="0.01" value="0.9"><output id="retVolO"></output></div>
       <div class="lab" style="grid-template-columns:7em minmax(0,1fr)"><span>放送の出力先</span><select id="sink"><option value="">既定のスピーカー</option></select></div>
@@ -1067,6 +1078,7 @@ function studioMain(){
     if($('monSink').value==='off')toast('試聴を聞くには「モニター出力」を選んでください');
     updateMonitor();renderTracks();
   }
+  $('autoDuck').checked=store.get('rr-autoDuck','0')==='1';$('autoDuck').onchange=()=>store.set('rr-autoDuck',$('autoDuck').checked?'1':'0');
   $('bgmStop').onclick=()=>{if(typeof cueRun!=='undefined'&&cueRun)stopCue();stopBgm()};
   $('duck').onclick=()=>{manualDuck=!manualDuck;$('duck').classList.toggle('on',manualDuck)};
 
