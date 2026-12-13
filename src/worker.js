@@ -108,7 +108,8 @@ export class Board extends DurableObject {
 
   // 合言葉（スタジオ）＝全部できる／出演者用の札＝投稿を見て状態を変えるだけ
   async role(request) {
-    const key = request.headers.get("x-key") || "";
+    let key = request.headers.get("x-key") || "";
+    try { key = decodeURIComponent(key); } catch (e) {}
     const hash = this.kvGet("adminHash");
     if (key && hash && (await sha256("rr:" + key)) === hash) return "admin";
     const cast = this.kvGet("castToken");

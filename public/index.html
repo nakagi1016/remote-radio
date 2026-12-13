@@ -1170,7 +1170,7 @@ function studioMain(){
   const ST={new:'未読',pick:'候補',adopt:'採用',done:'読んだ',ng:'ボツ'};
   const M={key:store.get('rr-mkey',''),posts:new Map(),since:0,cfg:null,corner:'all',filter:'new',q:'',cast:'',first:true,timer:null,cfgDirty:false};
   async function mapi(path,body){
-    const r=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'content-type':'application/json','x-key':M.key},body:body?JSON.stringify(body):undefined});
+    const r=await fetch('/api/'+path,{method:body?'POST':'GET',cache:'no-store',headers:{'content-type':'application/json','x-key':encodeURIComponent(M.key)},body:body?JSON.stringify(body):undefined});
     const d=await r.json().catch(()=>({}));
     if(!r.ok){const e=new Error(d.error||String(r.status));e.status=r.status;e.data=d;throw e}
     return d;
@@ -1178,7 +1178,7 @@ function studioMain(){
   async function mailInit(){
     const b=await backend();
     if(!b){$('mailNoBe').classList.remove('hide');$('mailCsv').classList.add('hide');return}
-    try{await mapi('admin/check');mailReady()}catch(e){if(e.status===401)mailLogin(!!(e.data&&e.data.needSetup));else $('mailStat').textContent='メールのサーバーにつながりません'}
+    try{await mapi('admin/check');mailReady()}catch(e){if(e.status===401)mailLogin(!!(e.data&&e.data.needSetup));else if(e.status)$('mailStat').textContent='メールのサーバーにつながりません（'+e.status+'）';else{store.set('rr-mkey','');M.key='';mailLogin(false)}}
   }
   function mailLogin(setup){
     $('mailLogin').classList.remove('hide');$('mailMain').classList.add('hide');
