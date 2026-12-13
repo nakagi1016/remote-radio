@@ -1735,7 +1735,7 @@ function talentMain(){
   const MODE_NOTE={spk:'ON AIRのあいだはスマホから音を出しません（声がいちばんきれいに乗ります）。CMや曲のあいだは返しが聞こえます。',ear:'BGMやCMをずっとイヤホンで聞けます。有線イヤホンがおすすめです。',spkaec:'スピーカーで返しを聞きながら話せますが、エコー除去が効くぶん声の質が少し落ちます。'};
   $('tMode').value=store.get('rr-tMode','spk');
   const syncMode=()=>{const m=$('tMode').value;$('tEar').checked=m!=='spkaec';$('tModeNote').textContent=MODE_NOTE[m]||'';store.set('rr-tMode',m);if(typeof applyRetMute==='function')applyRetMute()};
-  $('tMode').addEventListener('change',()=>{syncMode();if(mic)getMic().catch(()=>{})});
+  $('tMode').addEventListener('change',()=>{syncMode();if(mic)swapMic();try{if(conn&&conn.open)conn.send({t:'mode',m:$('tMode').value})}catch(e){}});
   syncMode();
   ['tNs'].forEach(id=>{const v=store.get('rr-'+id,null);if(v!=null)$(id).checked=v==='1';$(id).addEventListener('change',()=>store.set('rr-'+id,$(id).checked?'1':'0'))});
   const warn=t=>{$('tWarn').textContent=t;$('tWarn').classList.remove('hide')};
@@ -1768,7 +1768,14 @@ function talentMain(){
   const b=new Float32Array(1024);
   (function m(){if(an){const w=pct(rmsDb(an,b)+6)+'%';$('tMeter').style.width=w;$('tSetMeter').style.width=w}requestAnimationFrame(m)})();
   $('tTest').onclick=async()=>{try{await getMic();$('tTestBox').classList.remove('hide');$('tWarn').classList.add('hide')}catch(e){warn('マイクの使用を許可してください（ブラウザの設定から許可できます）')}};
-  $('tMicSel').onchange=()=>getMic().catch(()=>{});
+  $('tMicSel').onchange=()=>swapMic();
+  // 通話中にマイクを取り直したら、送っている音も新しいマイクに差し替える（差し替えないとスタジオに無音が届く）
+  async function swapMic(){
+    const old=mic;let m;try{m=await getMic()}catch(e){warn('マイクを取り直せませんでした');return}
+    if(m===old)return;const tr=m.getAudioTracks()[0];if(!tr)return;tr.enabled=!coughOn;
+    try{const pc=call&&call.peerConnection;if(pc){for(const s of pc.getSenders())if(s.track===null||s.track.kind==='audio')await s.replaceTrack(tr)}}catch(e){}
+    if(bk.rec){stopBk();startBk()}
+  }
 
   $('tGo').onclick=async()=>{
     name=$('tName').value.trim()||'出演者';store.set('rr-name',name);
