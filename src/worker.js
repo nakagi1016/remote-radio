@@ -303,12 +303,12 @@ export default {
       return stub.fetch(request);
     }
 
+    if (url.pathname === "/api/ver") return new Response("w3", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) {
       const stub = env.BOARD.get(env.BOARD.idFromName("main"));
       return stub.fetch(request);
     }
 
-    if (url.pathname === "/api/ver") return new Response("w3", { headers: { "cache-control": "no-store" } });
     if (url.pathname === "/turn") {
       // 他のサイトからTURNの無料枠を使われないよう、同じサイトからの呼び出しだけ受ける
       const site = request.headers.get("Sec-Fetch-Site");
