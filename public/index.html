@@ -470,7 +470,15 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
   <div id="tSetup" class="pn" style="display:grid;gap:12px">
     <h1>出演者</h1>
     <div><div class="mut">名前（スタジオの卓に出ます）</div><input type="text" id="tName" maxlength="16" placeholder="例：ひかる"></div>
-    <label class="row"><input type="checkbox" id="tEar" checked> イヤホンをつけている（有線がおすすめ）</label>
+    <div><div class="mut">聞き方</div>
+      <select id="tMode">
+        <option value="spk">イヤホンなし（おすすめ）：しゃべっている間は返しを止める</option>
+        <option value="ear">イヤホンあり：返しをずっと聞く</option>
+        <option value="spkaec">イヤホンなしで返しもずっと聞く（エコー除去を使う）</option>
+      </select>
+      <div class="mut" id="tModeNote" style="margin-top:4px"></div>
+    </div>
+    <input type="checkbox" id="tEar" class="hide" checked>
     <label class="row"><input type="checkbox" id="tNs"> 周りがうるさいのでノイズを抑える</label>
     <button id="tTest">マイクを確認する</button>
     <div id="tTestBox" class="hide" style="display:grid;gap:8px">
@@ -876,6 +884,7 @@ function studioMain(){
     }
     const ch=chans.get(id);if(!ch)return;
     if(d.t==='cough'){ch.state.cough=!!d.on;renderStrips()}
+    else if(d.t==='mode'){ch.mode=String(d.m||'');renderStrips()}
     else if(d.t==='sig'&&SIG[d.k]){ch.sig={k:d.k,until:Date.now()+8000};toast(`${ch.name}：${SIG[d.k]}`,d.k==='trouble');renderStrips();setTimeout(renderStrips,8100)}
     else if(d.t==='bat'){ch.bat={lv:+d.lv,charging:!!d.charging};renderStrips()}
   }
@@ -894,6 +903,7 @@ function studioMain(){
       const tags=[];
       if(ch.local)tags.push(['ローカル','g']);else tags.push([ch.src?'接続中':'つないでいます','']);
       if(s.cough)tags.push(['カフ中','y']);
+      if(ch.mode==='spk')tags.push(['イヤホンなし','']);
       if(s.pfl)tags.push(['PFL','y']);
       if(ch.bat)tags.push([`電池${Math.round(ch.bat.lv*100)}%${ch.bat.charging?'⚡':''}`,ch.bat.lv<0.2&&!ch.bat.charging?'r':'']);
       el.innerHTML=`<div class="nm"><span class="n"></span><span class="tags">${tags.map(([t,c])=>`<span class="tag ${c}">${t}</span>`).join('')}</span></div>
@@ -1632,14 +1642,23 @@ function talentMain(){
   const srv=P.get('s')||'';
   let cid=store.get('rr-cid','');if(!cid){cid=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('rr-cid',cid)}
   $('tName').value=store.get('rr-name','');
-  ['tEar','tNs'].forEach(id=>{const v=store.get('rr-'+id,null);if(v!=null)$(id).checked=v==='1';$(id).addEventListener('change',()=>store.set('rr-'+id,$(id).checked?'1':'0'))});
+  const MODE_NOTE={spk:'ON AIRのあいだはスマホから音を出しません（声がいちばんきれいに乗ります）。CMや曲のあいだは返しが聞こえます。',ear:'BGMやCMをずっとイヤホンで聞けます。有線イヤホンがおすすめです。',spkaec:'スピーカーで返しを聞きながら話せますが、エコー除去が効くぶん声の質が少し落ちます。'};
+  $('tMode').value=store.get('rr-tMode','spk');
+  const syncMode=()=>{const m=$('tMode').value;$('tEar').checked=m!=='spkaec';$('tModeNote').textContent=MODE_NOTE[m]||'';store.set('rr-tMode',m);if(typeof applyRetMute==='function')applyRetMute()};
+  $('tMode').addEventListener('change',()=>{syncMode();if(mic)getMic().catch(()=>{})});
+  syncMode();
+  ['tNs'].forEach(id=>{const v=store.get('rr-'+id,null);if(v!=null)$(id).checked=v==='1';$(id).addEventListener('change',()=>store.set('rr-'+id,$(id).checked?'1':'0'))});
   const warn=t=>{$('tWarn').textContent=t;$('tWarn').classList.remove('hide')};
   if(!window.isSecureContext||!navigator.mediaDevices)warn('このページはHTTPSで開かないとマイクが使えません。スタジオにURLを確認してください。');
   let peer=null,call=null,conn=null,mic=null,stopped=false,wake=null,actx=null,an=null,retryT=null,name='',prevStat=null;
   let micCfg='';
   const sid=PREFIX+room;
   let lastSt=['待機中','',false],cmSt=null;
-  const paint=(big,small,live,brk)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live);$('tally').classList.toggle('cm',brk==='cm');$('tally').classList.toggle('song',brk==='song')};
+  function applyRetMute(){
+    const m=$('tMode').value,live=$('tally').classList.contains('live')&&!$('cough').classList.contains('on');
+    $('tRetEl').muted=(m==='spk'&&live);
+  }
+  const paint=(big,small,live,brk)=>{$('tallyT').textContent=big;$('tallyS').textContent=small;$('tally').classList.toggle('live',!!live);$('tally').classList.toggle('cm',brk==='cm');$('tally').classList.toggle('song',brk==='song');applyRetMute()};
   const status=(big,small,live)=>{lastSt=[big,small,live];if(!cmSt)paint(big,small,live)};
   function cmPaint(){if(!cmSt){$('tBrkR').classList.add('hide');paint(...lastSt);return}const off=clock?clock.off:0;const r=(cmSt.end-(Date.now()+off))/1000;paint(cmSt.kind==='song'?'曲中':'CM中','マイクはOFFです',false,cmSt.kind||'cm');$('tBrkR').classList.remove('hide');setRing($('tBrkR'),Math.max(0,r),cmSt.dur||r)}
   bindRange('tRet',fmtPct,v=>$('tRetEl').volume=v);
@@ -1707,7 +1726,7 @@ function talentMain(){
   function openConn(){
     const c=peer.connect(sid,{metadata:{name,cid},reliable:true});conn=c;
     if(!c)return;
-    c.on('open',()=>{c.send({t:'cough',on:coughOn});sendBattery();flushBk()});
+    c.on('open',()=>{c.send({t:'cough',on:coughOn});c.send({t:'mode',m:$('tMode').value});sendBattery();flushBk()});
     c.on('data',onMsg);
     c.on('close',()=>{if(conn===c&&!stopped&&call&&call.open)setTimeout(()=>{if(conn===c&&!stopped)openConn()},1500)});
   }
@@ -1865,7 +1884,7 @@ function talentMain(){
   });
 
   let coughOn=false;
-  $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);$('cough').textContent=coughOn?'カフ中（OFF）':'カフ';sendMsg({t:'cough',on:coughOn})};
+  $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);applyRetMute();$('cough').textContent=coughOn?'カフ中（OFF）':'カフ';sendMsg({t:'cough',on:coughOn})};
   $('tEnd').onclick=()=>{if(!confirm('接続を終えますか？'))return;stopped=true;flushBk();setTimeout(cleanup,1500);status('終了','接続を終えました。ページを再読み込みするとつなぎ直せます')};
   function cleanup(){stopBk();try{call&&call.close();conn&&conn.close();peer&&peer.destroy()}catch(e){}mic&&mic.getTracks().forEach(t=>t.stop());try{wake&&wake.release()}catch(e){}}
   async function keepAwake(){try{if('wakeLock' in navigator)wake=await navigator.wakeLock.request('screen')}catch(e){}}
