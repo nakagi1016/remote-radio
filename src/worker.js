@@ -32,16 +32,23 @@ export class Signal extends DurableObject {
     const [client, server] = Object.values(pair);
 
     // 同じIDがすでに接続中か（同じtokenなら本人の再接続とみなして古い方を閉じる）
+    // 返事のない古い接続（相手のブラウザが落ちた等）は、15秒以上生存確認が来ていなければ外して譲る
     let taken = false;
+    const now = Date.now();
     for (const ws of this.ctx.getWebSockets(id)) {
       const a = ws.deserializeAttachment() || {};
+      if (a.taken) continue;
+      let last = a.at || 0;
+      try { const t = this.ctx.getWebSocketAutoResponseTimestamp(ws); if (t) last = Math.max(last, t.getTime()); } catch (e) {}
       if (a.token === token) {
         try { ws.close(1000, "replaced"); } catch (e) {}
+      } else if (now - last > 15000) {
+        try { ws.close(1001, "stale"); } catch (e) {}
       } else taken = true;
     }
 
-    this.ctx.acceptWebSocket(server, [id]);
-    server.serializeAttachment({ id, token, taken });
+    this.ctx.acceptWebSocket(server, taken ? ["taken"] : [id]);
+    server.serializeAttachment({ id, token, taken, at: now });
     if (taken) {
       server.send(JSON.stringify({ type: "ID-TAKEN", payload: { msg: "ID is taken" } }));
       server.close(1008, "ID is taken");
