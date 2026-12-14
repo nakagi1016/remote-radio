@@ -197,6 +197,12 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <button class="pri" id="startBtn" style="font-size:18px;padding:12px 28px">卓を起動する</button>
   </div>
 
+  <div class="mstr" id="mstr">
+    <label><span>健作の声</span><input type="range" id="gVoice" min="0" max="1.5" step="0.01" value="1"><output id="gVoiceO"></output></label>
+    <label><span>エコー・響き</span><input type="range" id="gFx" min="0" max="1.5" step="0.01" value="1"><output id="gFxO"></output></label>
+    <label><span>BGM・効果音・CM</span><input type="range" id="gMus" min="0" max="1.5" step="0.01" value="1"><output id="gMusO"></output></label>
+  </div>
+
   <div class="deck">
     <div class="col colA">
       <div class="pn" id="castPn">
@@ -371,7 +377,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
     <div class="pn" id="fxPn">
-      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-7</span></h2>
+      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-8</span></h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
       <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
@@ -467,6 +473,10 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
 .rdr .bd{white-space:pre-wrap;word-break:break-word;line-height:1.6;font-size:var(--msz,24px)}
 .rbt{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.rbt button{padding:6px 4px;min-height:52px}
 .rbt button.cur{outline:3px solid var(--yel)}
+.mstr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:10px 20px 0}
+.mstr label{display:grid;grid-template-columns:auto minmax(0,1fr) 4.2em;align-items:center;gap:12px;background:var(--pn,#1b1b1d);border:1px solid #333;border-radius:12px;padding:10px 16px}
+.mstr span{font-weight:900;font-size:17px;white-space:nowrap}.mstr output{font-weight:900;font-size:20px;text-align:right;font-variant-numeric:tabular-nums}
+.mstr input[type=range]{width:100%;height:34px;accent-color:var(--red)}
 .rbt2{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:10px}.rbt2 button{min-height:60px;font-size:17px;font-weight:900}
 .tmhint{font-size:13px;color:var(--mut);text-align:center}
 .tsw{position:relative;border-radius:10px;overflow:hidden}
@@ -739,7 +749,7 @@ function studioMain(){
   renderInvite();openPeer();
 
   /* ----- 音の回路 ----- */
-  let cueBus,songBus,cmBus,master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
+  let voiceGrp,fxGrp,musGrp,cueBus,songBus,cmBus,master,limiter,mAn,recDest,bgmBus,bgmDuck,seBus,echoIn,echoDelay,echoFb,echoOut,revIn,conv,revOut,tbBus,voiceAn,pflBus,pgmTap,monGain,monDest,monEl;
   const buf=new Float32Array(1024);
   const g=(v=1)=>{const n=ctx.createGain();n.gain.value=v;return n};
   function makeIR(sec){
@@ -753,13 +763,14 @@ function studioMain(){
     limiter.threshold.value=-3;limiter.knee.value=0;limiter.ratio.value=20;limiter.attack.value=0.002;limiter.release.value=0.12;
     mAn=ctx.createAnalyser();mAn.fftSize=1024;recDest=ctx.createMediaStreamDestination();
     master.connect(limiter);limiter.connect(ctx.destination);limiter.connect(mAn);limiter.connect(recDest);
-    cmBus=g(1);cmBus.connect(master);songBus=g(1);songBus.connect(master);cueBus=g(0.5);cueBus.connect(master);
-    bgmBus=g(0.5);bgmDuck=g(1);bgmBus.connect(bgmDuck);bgmDuck.connect(master);
-    seBus=g(0.9);seBus.connect(master);
+    voiceGrp=g(1);voiceGrp.connect(master);fxGrp=g(1);fxGrp.connect(master);musGrp=g(1);musGrp.connect(master);
+    cmBus=g(1);cmBus.connect(musGrp);songBus=g(1);songBus.connect(musGrp);cueBus=g(0.5);cueBus.connect(musGrp);
+    bgmBus=g(0.5);bgmDuck=g(1);bgmBus.connect(bgmDuck);bgmDuck.connect(musGrp);
+    seBus=g(0.9);seBus.connect(musGrp);
     echoIn=g(1);echoDelay=ctx.createDelay(1.5);echoFb=g(0.45);echoOut=g(0.6);
     const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=5000;
-    echoIn.connect(echoDelay);echoDelay.connect(lp);lp.connect(echoFb);echoFb.connect(echoDelay);echoDelay.connect(echoOut);echoOut.connect(master);
-    revIn=g(1);conv=ctx.createConvolver();conv.buffer=makeIR(2.5);revOut=g(0.5);revIn.connect(conv);conv.connect(revOut);revOut.connect(master);
+    echoIn.connect(echoDelay);echoDelay.connect(lp);lp.connect(echoFb);echoFb.connect(echoDelay);echoDelay.connect(echoOut);echoOut.connect(fxGrp);
+    revIn=g(1);conv=ctx.createConvolver();conv.buffer=makeIR(2.5);revOut=g(0.5);revIn.connect(conv);conv.connect(revOut);revOut.connect(fxGrp);
     tbBus=g(0);
     voiceAn=ctx.createAnalyser();voiceAn.fftSize=1024;
     // モニター（スタッフ用）：放送音 or PFL
@@ -784,6 +795,7 @@ function studioMain(){
   $('startBtn').onclick=async()=>{
     buildGraph();await ctx.resume();
     $('startPane').classList.add('hide');
+    bindRange('gVoice',fmtPct,v=>voiceGrp.gain.setTargetAtTime(v,ctx.currentTime,0.03));bindRange('gFx',fmtPct,v=>fxGrp.gain.setTargetAtTime(v,ctx.currentTime,0.03));bindRange('gMus',fmtPct,v=>musGrp.gain.setTargetAtTime(v,ctx.currentTime,0.03));
     bindRange('bgmVol',fmtPct,v=>bgmBus.gain.setTargetAtTime(v,ctx.currentTime,0.03));
     if(!store.get('rr-cueV3',null)){try{localStorage.removeItem('rr-r-cueVol')}catch(e){}store.set('rr-cueV3','1')}
     bindRange('cueVol',fmtPct,v=>cueBus.gain.setTargetAtTime(v,ctx.currentTime,0.03));
@@ -831,7 +843,7 @@ function studioMain(){
     ch.on=g(0);ch.sendE=g(0);ch.sendR=g(0);ch.pfl=g(0);
     ch.an=ctx.createAnalyser();ch.an.fftSize=1024;ch.recDest=ctx.createMediaStreamDestination();
     ch.fader.connect(ch.on);ch.fader.connect(ch.an);ch.fader.connect(ch.pfl);ch.fader.connect(ch.recDest);ch.pfl.connect(pflBus);
-    ch.on.connect(master);ch.on.connect(ch.sendE);ch.on.connect(ch.sendR);ch.on.connect(voiceAn);
+    ch.on.connect(voiceGrp);ch.on.connect(ch.sendE);ch.on.connect(ch.sendR);ch.on.connect(voiceAn);
     ch.sendE.connect(echoIn);ch.sendR.connect(revIn);
     if(!ch.local){
       // 返し（マイナスワン）：自分の声以外ぜんぶ
