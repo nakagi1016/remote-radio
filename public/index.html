@@ -377,7 +377,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
     <div class="pn" id="fxPn">
-      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-9</span></h2>
+      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-10</span></h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
       <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
@@ -572,7 +572,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
     <div class="tdock"><div class="inner">
       <div class="meter"><i id="tMeter"></i></div>
       <div class="row2">
-        <button id="cough">カフ</button>
+        <div style="display:flex;gap:8px"><button id="cough">カフ</button><button id="tEcho" style="min-height:58px;font-size:16px;border-radius:14px;flex:0 0 5.2em">エコー</button></div>
         <div class="seg" id="tSeg"><button data-v="live">本番</button><button data-v="script" class="on">台本</button><button data-v="mail">メール<span id="tMailN"></span></button></div>
       </div>
     </div></div>
@@ -863,7 +863,7 @@ function studioMain(){
     return ch;
   }
   function applyState(ch){
-    const t=ctx.currentTime,s=ch.state;
+    const t=ctx.currentTime,s=ch.state;if(!ch.local&&ch.lastEcho!==!!s.echo){ch.lastEcho=!!s.echo;try{send(ch.id,{t:'echo',on:!!s.echo})}catch(e){}}
     ch.on.gain.setTargetAtTime(s.on?1:0,t,0.015);
     ch.fader.gain.setTargetAtTime(s.vol,t,0.02);
     ch.sendE.gain.setTargetAtTime(s.echo?1:0,t,0.01);
@@ -919,7 +919,7 @@ function studioMain(){
   }
   function send(id,msg){const c=conns.get(id);if(c&&c.open)try{c.send(msg)}catch(e){}}
   function sendAll(msg){conns.forEach((c,id)=>send(id,msg))}
-  function sendState(ch){send(ch.id,{t:'tally',on:ch.state.on});send(ch.id,{t:'jb',ms:ch.state.jb})}
+  function sendState(ch){send(ch.id,{t:'tally',on:ch.state.on});send(ch.id,{t:'jb',ms:ch.state.jb});send(ch.id,{t:'echo',on:!!ch.state.echo})}
   const SIG={ok:'OK',wait:'ちょっと待って',trouble:'トラブル'};
   function onTalentMsg(id,md,d){
     if(!d||typeof d!=='object')return;
@@ -932,6 +932,7 @@ function studioMain(){
     const ch=chans.get(id);if(!ch)return;
     if(d.t==='cough'){ch.state.cough=!!d.on;renderStrips()}
     else if(d.t==='mode'){ch.mode=String(d.m||'');renderStrips()}
+    else if(d.t==='echo'){ch.state.echo=!!d.on;applyState(ch);renderStrips();toast(`${ch.name}さんがエコーを${d.on?'つけました':'外しました'}`)}
     else if(d.t==='sig'&&SIG[d.k]){ch.sig={k:d.k,until:Date.now()+8000};toast(`${ch.name}：${SIG[d.k]}`,d.k==='trouble');renderStrips();setTimeout(renderStrips,8100)}
     else if(d.t==='bat'){ch.bat={lv:+d.lv,charging:!!d.charging};renderStrips()}
   }
@@ -1925,6 +1926,7 @@ function talentMain(){
   function onMsg(d){
     if(!d||typeof d!=='object')return;
     if(d.t==='cm'||d.t==='song'){cmSt=d.on?{end:+d.end||Date.now(),kind:d.t,dur:+d.dur||0}:(cmSt&&cmSt.kind===d.t?null:cmSt);cmPaint()}
+    else if(d.t==='echo'){$('tEcho').classList.toggle('on',!!d.on);$('tEcho').textContent=d.on?'エコー中':'エコー'}
     else if(d.t==='tally')d.on?status('ON AIR','あなたの声が放送に出ています',true):status('待機中','マイクはスタジオで下がっています');
     else if(d.t==='cue')$('cue').textContent=String(d.text||'').slice(0,80);
     else if(d.t==='tb'){tbOnNow=!!d.on;$('tTb').classList.toggle('hide',!tbOnNow)}
@@ -2055,6 +2057,7 @@ function talentMain(){
   });
 
   let coughOn=false;
+  $('tEcho').onclick=()=>{const v=!$('tEcho').classList.contains('on');$('tEcho').classList.toggle('on',v);$('tEcho').textContent=v?'エコー中':'エコー';try{if(conn&&conn.open)conn.send({t:'echo',on:v})}catch(e){}};
   $('cough').onclick=()=>{coughOn=!coughOn;mic&&mic.getAudioTracks().forEach(t=>t.enabled=!coughOn);$('cough').classList.toggle('on',coughOn);applyRetMute();$('cough').textContent=coughOn?'カフ中（OFF）':'カフ';sendMsg({t:'cough',on:coughOn})};
   $('tEnd').onclick=()=>{if(!confirm('接続を終えますか？'))return;stopped=true;flushBk();setTimeout(cleanup,1500);status('終了','接続を終えました。ページを再読み込みするとつなぎ直せます')};
   function cleanup(){stopBk();try{call&&call.close();conn&&conn.close();peer&&peer.destroy()}catch(e){}mic&&mic.getTracks().forEach(t=>t.stop());try{wake&&wake.release()}catch(e){}}
