@@ -265,7 +265,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       </details>
     </div>
       <div class="pn" id="sePn">
-      <h2>SE・ジングル <span class="mut" style="font-weight:400"><kbd>1</kbd>〜<kbd>0</kbd>／<kbd>Esc</kbd>で全部止める</span></h2>
+      <h2 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">SE・ジングル <span class="mut" style="font-weight:400"><kbd>1</kbd>〜<kbd>0</kbd>／<kbd>Esc</kbd>で全部止める</span><button id="impBtn2" style="margin-left:auto;min-height:30px;padding:2px 10px;font-size:12px" title="デスクトップの「ラジオ素材」フォルダの音を選んでください">＋素材を取り込む</button></h2>
       <div id="pads"></div>
       <details class="more"><summary>SEの設定</summary>
       <div class="row" style="margin:6px 0"><button id="addSe">SEを追加</button><input type="file" id="seFile" accept="audio/*" multiple class="hide"><button id="seStop">全部止める</button><button id="seDel">削除モード</button></div>
@@ -371,7 +371,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
     <div class="pn" id="fxPn">
-      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-4</span></h2>
+      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-5</span></h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
       <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
@@ -1047,6 +1047,7 @@ function studioMain(){
     toast(`取り込みました：BGM ${got.bgm}・CM ${got.cm}（枠に入れました）・SE ${got.se}`+(skip?`／同じ名前の${skip}件は飛ばしました`:''));
   }
   $('impBtn').onclick=()=>$('impFile').click();
+  $('impBtn2').onclick=()=>{toast('デスクトップの「ラジオ素材」フォルダから選んでください');$('impFile').click()};
   $('impFile').onchange=e=>{importAll(e.target.files);e.target.value=''};
   document.addEventListener('dragover',e=>{if($('studio').classList.contains('hide'))return;e.preventDefault()});
   document.addEventListener('drop',e=>{if($('studio').classList.contains('hide')||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();importAll(e.dataTransfer.files)});
