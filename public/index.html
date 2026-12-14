@@ -377,7 +377,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
     <div class="pn" id="fxPn">
-      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-8</span></h2>
+      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-9</span></h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
       <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
@@ -725,7 +725,8 @@ function studioMain(){
         idRetry++;setStat(`前の接続が残っています。同じコードで再試行中（${idRetry}）…`,false);
         if(idRetry<20)setTimeout(()=>{if(peer===p)openPeer()},3000);
         else setStat('このコードは他で使われています。「コード変更」を押してください',false);
-      }else if(e.type!=='peer-unavailable')setStat('回線エラー：'+e.type,false);
+      }else if(e.type==='network'||e.type==='socket-error'||e.type==='socket-closed'||e.type==='server-error'){setStat('サーバーから切れました（通話は続いています）。つなぎ直し中…',false)}
+      else if(e.type!=='peer-unavailable')setStat('回線エラー：'+e.type,false);
     });
     p.on('disconnected',()=>{if(peer!==p||p.destroyed)return;setStat('サーバーから切れました（通話は続きます）。再接続中…',false);setTimeout(()=>{try{if(!p.destroyed)p.reconnect()}catch(e){}},1500)});
     p.on('connection',c=>{
@@ -735,6 +736,8 @@ function studioMain(){
     });
     p.on('call',call=>{if(!ctx){call.close();return}addRemote(call)});
   }
+  // 見張り：サーバー（呼び出し用）から切れたままなら、通話は残したまま何度でもつなぎ直す
+  setInterval(()=>{const p=peer;if(p&&!p.destroyed&&p.disconnected){setStat('サーバーから切れました（通話は続いています）。つなぎ直し中…',false);try{p.reconnect()}catch(e){}}},4000);
   $('copyInv').onclick=async()=>{try{await navigator.clipboard.writeText(inviteUrl());toast('招待URLをコピーしました')}catch(e){toast('コピーできませんでした。URLを選択してコピーしてください',true)}};
   $('newCode').onclick=()=>{if(chans.size&&!confirm('接続中の出演者は切れます。コードを変えますか？'))return;code=newCodeStr();idRetry=0;openPeer()};
   $('netSave').onclick=()=>{
@@ -1851,6 +1854,7 @@ function talentMain(){
       retry(3000);
     });
     peer.on('disconnected',()=>{if(!stopped)setTimeout(()=>{try{if(!peer.destroyed)peer.reconnect()}catch(e){}},1500)});
+    if(!window.__tWatch)window.__tWatch=setInterval(()=>{try{if(!stopped&&peer&&!peer.destroyed&&peer.disconnected)peer.reconnect()}catch(e){}},4000);
     setInterval(talentTick,1000);
     sendBattery();setInterval(sendBattery,30000);
   };
