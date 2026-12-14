@@ -228,6 +228,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <div class="pn" id="rdPn">
     <div class="mtop"><h2 style="margin:0">進行表</h2><div class="row" style="gap:6px"><span class="mut">開始</span><input type="time" id="rdStartAt" style="width:7.5em;min-height:36px;padding:2px 6px"><label class="row mut" style="flex-wrap:nowrap"><input type="checkbox" id="rdJiho"> 時報で始める</label></div><div class="row"><button id="rdNext" class="pri">次へ進む <kbd>N</kbd></button><button id="rdEdit">編集</button><button id="rdReset">最初に戻す</button></div></div>
     <div id="rdNow"></div>
+    <div id="rdSe" style="margin:-4px 0 10px"></div>
     <div id="rdList" class="rdl"></div>
     <div id="rdEditBox" class="hide" style="display:grid;gap:6px;margin-top:8px"></div>
   </div>
@@ -377,7 +378,7 @@ kbd{background:var(--pn2);border:1px solid var(--ln);border-radius:4px;padding:0
       <p class="mut" style="margin:8px 0 0">モニター出力（スタッフ用ヘッドホン）には放送の音が流れます。誰かの「PFL」や曲の「試聴」を押している間は、その音だけに切り替わります。YouTube・ツイキャスにはOBSの「アプリケーション音声キャプチャ」でこのブラウザを拾ってください。</p>
     </div>
     <div class="pn" id="fxPn">
-      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-10</span></h2>
+      <h2>エフェクト（かけるかどうかは出演者ごと）<span class="mut" style="font-size:11px;margin-left:8px">版 1214-11</span></h2>
       <div class="lab"><span>エコー間隔</span><input type="range" id="eTime" min="0.05" max="0.8" step="0.01" value="0.22"><output id="eTimeO"></output></div>
       <div class="lab"><span>エコー返り</span><input type="range" id="eFb" min="0" max="0.85" step="0.01" value="0.25"><output id="eFbO"></output></div>
       <div class="lab"><span>エコー量</span><input type="range" id="eWet" min="0" max="1.2" step="0.01" value="0.3"><output id="eWetO"></output></div>
@@ -1522,7 +1523,7 @@ function studioMain(){
     if(!progStart){progStart=Date.now();store.set('rr-pstart',progStart);renderProgBtn()}
     const it=RD.items[i];
     const padOf=id=>id&&pads.find(p=>p.id===id);
-    if(it.kind!=='se'&&padOf(it.startSe))playSe(pads.indexOf(padOf(it.startSe)));
+    // 始まりの音は勝手に鳴らさない（進行表の下の「♪ を流す」ボタンで鳴らす）
     if(it.kind==='se'){const pd=padOf(it.se);if(pd&&pd.buf.duration>20){playCue(pd);if(it.auto!==false){const id=it.id,r=cueRun;r.src.addEventListener('ended',()=>{const c=RD.items[RD.cur];if(c&&c.id===id)rdNext()})}}else if(pd){const src=ctx.createBufferSource();src.buffer=pd.buf;src.connect(seBus);src.start();const id=it.id;src.onended=()=>{const c=RD.items[RD.cur];if(c&&c.id===id&&it.auto!==false)rdNext()}}else toast('この「効果音」には鳴らす音が選ばれていません（編集で選べます）',true)}
     else if(it.kind==='song'){const t=trackById(it.track);if(t)playSong(t,it.id);else toast('この「曲」には流す曲が選ばれていません（編集で選べます）',true)}
     else if(it.kind==='cm'){if(cmQ.length){startCm(cmQ.slice(),true);const id=it.id;onCmEnd=st=>{const c=RD.items[RD.cur];if(!st&&c&&c.id===id)rdNext()}}else toast('CM枠が空です。CMの欄で枠に入れてください',true)}
@@ -1591,6 +1592,8 @@ function studioMain(){
   }
   function rdUi(){
     const N=$('rdNow');const cur=RD.items[RD.cur];
+    {const box=$('rdSe'),pd=cur&&cur.kind!=='se'&&cur.startSe&&pads.find(p=>p.id===cur.startSe),key=pd?cur.id+'/'+pd.id:'';
+     if(box.dataset.k!==key){box.dataset.k=key;box.innerHTML='';if(pd){const b=document.createElement('button');b.className='pri';b.style.cssText='width:100%;min-height:44px;font-size:16px;font-weight:900';b.textContent='♪ '+pd.name+' を流す';b.onclick=()=>playSe(pads.indexOf(pd));box.appendChild(b)}}}
     const end=endEpoch();
     let restSec=0;RD.items.forEach((it,i)=>{if(i>RD.cur)restSec+=plannedSec(it)});
     if(!cur){
